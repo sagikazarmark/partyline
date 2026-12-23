@@ -2,41 +2,62 @@
 
 [![crates.io](https://img.shields.io/crates/v/partyline-dioxus?style=flat-square)](https://crates.io/crates/partyline-dioxus)
 [![docs.rs](https://img.shields.io/docsrs/partyline-dioxus?style=flat-square)](https://docs.rs/partyline-dioxus)
+[![Rust version](https://img.shields.io/crates/msrv/partyline-dioxus?style=flat-square)](https://crates.io/crates/partyline-dioxus)
 
-> partyline is inspired by [PartyKit](https://www.partykit.io/) but is not a port. It is not affiliated with Cloudflare or PartyKit, and is not wire-compatible with PartyServer or partysocket.
+**Follow [partyline](https://github.com/sagikazarmark/partyline) channels from Dioxus 0.7 components.**
 
-Dioxus 0.7 hooks for [partyline](https://github.com/sagikazarmark/partyline). The hooks own the driver's lifetime, expose status and cursor as signals, and open nothing during server-side rendering.
+The hooks own the driver's lifetime, expose status and cursor as signals,
+and open no sockets during server-side rendering.
+
+## Quick start
+
+In your Dioxus web application:
+
+```bash
+cargo add partyline-dioxus
+```
+
+For a Worker serving a Latest-mode channel named `tally` with `u64` events,
+render the current vote count. In a real app, share the channel definition
+with the Worker.
+
+```rust
+use dioxus::prelude::*;
+use partyline_dioxus::{Channel, ChannelOptions, Mode, use_channel_latest};
+
+struct Tally;
+
+impl Channel for Tally {
+    const NAME: &'static str = "tally";
+    const MODE: Mode = Mode::Latest;
+    type Event = u64;
+}
+
+#[component]
+fn Votes() -> Element {
+    let (tally, _channel) = use_channel_latest::<Tally>(ChannelOptions::new("poll-1"));
+    match tally() {
+        Some(count) => rsx! { p { "Votes: {count}" } },
+        None => rsx! { p { "Waiting for votes…" } },
+    }
+}
+```
+
+On the web, the socket connects to the page origin by default. Use
+`PartylineProvider` to set the base URL, token provider, and client configuration.
+
+## Examples
+
+- [Orders](https://github.com/sagikazarmark/partyline/tree/main/examples/orders) loads a snapshot and subscribes from its cursor.
+- [Poll](https://github.com/sagikazarmark/partyline/tree/main/examples/poll) combines both channel modes.
+
+## Choosing a hook
 
 | Hook | Use it for | Returns |
 | --- | --- | --- |
 | `use_channel::<C>(options, on_message)` | Any channel. Full control over events and resets | `UseChannel`: `status()`, `cursor()`, `wake()`, `reconnect()` |
 | `use_channel_latest::<C>(options)` | Latest-mode channels | `ReadSignal<Option<C::Event>>` and the handle |
 | `use_channel_reducer::<C, S>(options, initial, reduce, refetch)` | Log-mode channels that fold events into state | `ReadSignal<S>` and the handle |
-
-```rust
-#[component]
-fn OrderStatus(id: String, initial: Order, head: Cursor) -> Element {
-    let mut order = use_signal(|| initial);
-
-    let channel = use_channel::<Orders>(
-        ChannelOptions::new(id.clone()).since(head),
-        move |msg| match msg {
-            ChannelMessage::Event(event) => order.write().apply(&event),
-            ChannelMessage::Reset => { /* refetch the order, then order.set(..) */ }
-        },
-    );
-
-    rsx! {
-        if channel.status() != Status::Open {
-            span { class: "badge", "Reconnecting" }
-        }
-        OrderView { order }
-    }
-}
-```
-
-`PartylineProvider` puts the base URL, the token provider, and the client config in context.
-On web the base URL defaults to the page origin, so most apps configure nothing.
 
 ## Lifecycle
 
@@ -63,7 +84,12 @@ let (order, channel) = use_channel_reducer::<Orders, Order, _, _, _>(
 
 Events that arrive during a refetch are buffered and applied to the fresh state when they are newer than its head. A failed refetch is logged with `tracing` and retried after 1 s, doubling up to 30 s. A change of channel ID resets the state with `initial` and discards a refetch in flight.
 
-Two components that subscribe to the same channel open two sockets in 0.1.
+Two components subscribing independently to the same channel open two sockets.
+
+## Acknowledgements
+
+Partyline is inspired by [PartyKit](https://www.partykit.io/). It is unaffiliated
+with Cloudflare or PartyKit and is not wire-compatible with PartyServer or partysocket.
 
 ## License
 

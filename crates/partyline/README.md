@@ -2,23 +2,23 @@
 
 [![crates.io](https://img.shields.io/crates/v/partyline?style=flat-square)](https://crates.io/crates/partyline)
 [![docs.rs](https://img.shields.io/docsrs/partyline?style=flat-square)](https://docs.rs/partyline)
+[![Rust version](https://img.shields.io/crates/msrv/partyline?style=flat-square)](https://crates.io/crates/partyline)
 
-> partyline is inspired by [PartyKit](https://www.partykit.io/) but is not a port. It is not affiliated with Cloudflare or PartyKit, and is not wire-compatible with PartyServer or partysocket.
+**Define typed channels and test how clients recover from dropped connections.**
 
-The core of [partyline](https://github.com/sagikazarmark/partyline): everything that needs no I/O.
-Every other partyline crate depends on it. It compiles for `wasm32-unknown-unknown` and native targets.
+This is the I/O-free core of [partyline](https://github.com/sagikazarmark/partyline).
+It runs on native targets and `wasm32-unknown-unknown`.
 
-| Module | Contents |
-| --- | --- |
-| `frame` | `ServerFrame`, `Cursor`, `Mode`, connect parameters, close codes |
-| `codec` | JSON encoding |
-| `client` | The sans-IO client state machine: backoff, heartbeat, dedupe, gap detection |
-| `server` | The replay decision, the retention policy, the `Log` trait, and the in-memory `MemLog` |
-| `testing` | A loopback harness that runs the client against the server logic over a faulty pipe |
+## Quick start
 
-## Define a channel
+In the library crate shared by the Worker and client, install:
 
-Define each channel once, in a crate that the Worker and the client share:
+```bash
+cargo add partyline
+cargo add serde --features derive
+```
+
+Define your channel in `src/lib.rs`:
 
 ```rust
 use partyline::{Channel, Mode};
@@ -41,21 +41,47 @@ impl Channel for Orders {
 Use `Mode::Latest` when a client that missed updates only needs the final value.
 Use `Mode::Log` only where a missed intermediate event is a bug.
 
-## Test with the loopback harness
+## Examples
+
+Add this test to the same file and run `cargo test`. The loopback harness
+simulates a dropped socket and verifies that the client catches up.
 
 ```rust
-use partyline::testing::{Faults, Loopback};
+#[test]
+fn replay_after_disconnect() {
+    use partyline::testing::{Faults, Loopback};
 
-let mut lb = Loopback::<Orders>::new(seed, Faults::default());
-lb.start();
-lb.publish(&event);
-lb.advance_ms(1_000);
-lb.heal();
-lb.settle();
-assert_eq!(lb.client().cursor(), Some(lb.head()));
+    let mut link = Loopback::<Orders>::new(1, Faults::NONE);
+    link.start();
+    link.settle();
+    link.disconnect();
+    let seq = link.publish(&OrderEvent::StatusChanged { status: "shipped".into() });
+    link.settle();
+    assert_eq!(link.events()[0].0, seq);
+    assert_eq!(link.client().cursor(), Some(link.head()));
+}
 ```
 
-The [protocol reference](https://github.com/sagikazarmark/partyline/blob/main/docs/protocol.md) describes the wire format.
+## Documentation
+
+- [Choose a channel mode](https://github.com/sagikazarmark/partyline/blob/main/docs/explanation/choosing-a-mode.md)
+- [Inject faults and test recovery](https://github.com/sagikazarmark/partyline/blob/main/docs/how-to/test-your-app-with-loopback.md)
+- [Read the wire protocol](https://github.com/sagikazarmark/partyline/blob/main/docs/protocol.md)
+
+## Modules
+
+| Module | Contents |
+| --- | --- |
+| `frame` | `ServerFrame`, `Cursor`, `Mode`, connect parameters, close codes |
+| `codec` | JSON encoding |
+| `client` | The sans-IO client state machine: backoff, heartbeat, dedupe, gap detection |
+| `server` | The replay decision, the retention policy, the `Log` trait, and the in-memory `MemLog` |
+| `testing` | A loopback harness that runs the client against the server logic over a faulty pipe |
+
+## Acknowledgements
+
+Partyline is inspired by [PartyKit](https://www.partykit.io/). It is unaffiliated
+with Cloudflare or PartyKit and is not wire-compatible with PartyServer or partysocket.
 
 ## License
 
