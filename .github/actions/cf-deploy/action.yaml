@@ -1,0 +1,35 @@
+name: Deploy a Partyline example
+description: Upload a tested Worker and its assets, and report production or PR preview URLs.
+
+inputs:
+  example:
+    description: Example directory under examples/.
+    required: true
+
+outputs:
+  url:
+    description: Production or stable preview URL.
+    value: ${{ steps.deploy.outputs.url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Deploy Worker
+      id: deploy
+      shell: devenv shell -- bash -e {0}
+      env:
+        EXAMPLE: ${{ inputs.example }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      run: bash "$GITHUB_ACTION_PATH/deploy.sh"
+
+    - name: Update preview comment
+      if: github.event.pull_request.number
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        EXAMPLE: ${{ inputs.example }}
+        SUMMARY: ${{ steps.deploy.outputs.summary }}
+      run: bash "$GITHUB_ACTION_PATH/comment.sh"

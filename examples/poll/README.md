@@ -69,7 +69,9 @@ Open <http://localhost:8787/present> and <http://localhost:8787/>. See [Deploy t
 
 ## Deploy the demo
 
-This example is the public demo. Deploy it after a release, so it runs the released code.
+This is the public demo. [GitHub Actions](../README.md#github-actions) deploys
+it after CI passes on `main` and creates named previews for eligible pull requests.
+To deploy your own copy, follow the steps below.
 
 ### What it uses
 

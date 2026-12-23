@@ -10,7 +10,7 @@ This guide shows two ways to run an example on your machine: one `just` command,
 
 ## With just: one command
 
-You need [devenv](https://devenv.sh). It provides Rust, `dx`, `worker-build`, wrangler, and [just](https://just.systems). From the workspace root:
+You need [devenv](https://devenv.sh). It provides Rust, `dx`, `worker-build`, Node.js, and [just](https://just.systems). The recipes install the locked Wrangler CLI. From the workspace root:
 
 ```shell
 devenv shell
@@ -23,6 +23,8 @@ Pass another port as a second argument: `just examples dev chat 8788`.
 For `chat`, the command copies `.dev.vars.example` to `.dev.vars` if `.dev.vars` does not exist, so the Worker has a development `SESSION_SECRET`.
 
 `just examples dev-all` runs all three at once, on ports 8787 (orders), 8788 (chat), and 8789 (poll).
+You can also use `devenv up` or start one managed process, such as `devenv up examples:chat`.
+Devenv allocates another port if the preferred port is busy.
 To list every recipe:
 
 ```shell
@@ -62,14 +64,14 @@ cargo run -p orders-tail -- http://localhost:8787 demo
 ## Run the end-to-end tests
 
 ```shell
-# Against the orders and chat examples and the e2e fixture
+# Against all three examples and the e2e fixture
 just e2e
 
 # Against one example
 just examples e2e orders
 ```
 
-The tests run their Workers under `wrangler dev` on ports 8790 to 8792 and stop them when they end, so they do not clash with `just examples dev` on ports 8787 to 8789.
+The tests run their Workers under `wrangler dev` on ports 8790 to 8793 and stop them when they end, so they do not clash with `just examples dev` on ports 8787 to 8789.
 
 See [Testing](../testing.md) for every test layer.
 

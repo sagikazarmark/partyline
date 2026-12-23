@@ -1,13 +1,14 @@
+set lazy
+set default-list
+set ignore-comments
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # Recipes run from this directory. dx runs from the workspace root, because it fails inside a member.
 root := parent_directory(source_directory())
 
-export WRANGLER_SEND_METRICS := "false"
-
-[private]
-default:
-    @just --list examples
+# Install the locked Wrangler CLI for the examples and the test fixture.
+install:
+    npm ci --ignore-scripts
 
 # Build every example in parallel
 [parallel]
@@ -18,42 +19,73 @@ build example: (worker example) (web example)
 
 # Build an example's Worker with worker-build
 worker example:
-    cd {{ example }}/worker && worker-build --release
+    cd {{ quote(example) }}/worker && worker-build --release
 
 # Build an example's web client with dx and copy it to the Worker's assets
 web example:
-    cd {{ root }} && dx bundle --package {{ example }}-web --platform web --release --debug-symbols false
-    rm -rf {{ example }}/worker/public
-    cp -R {{ root }}/target/dx/{{ example }}-web/release/web/public {{ example }}/worker/public
+    cd {{ quote(root) }} && dx bundle --package {{ quote(example) }}-web --platform web --release --debug-symbols false
+    rm -rf {{ quote(example) }}/worker/public
+    cp -R {{ quote(root) }}/target/dx/{{ quote(example) }}-web/release/web/public {{ quote(example) }}/worker/public
+
+# Validate all three deployment bundles without Cloudflare credentials.
+package-all: (package "orders") (package "chat") (package "poll")
+
+# Build and dry-run a deployment with the Worker's actual bindings and assets.
+package example: install (build example)
+    node_modules/.bin/wrangler deploy --dry-run --cwd {{ quote(example) }}/worker
 
 # Copy an example's local variables from .dev.vars.example, unless .dev.vars exists
 [private]
 dev-vars example:
-    if [[ -f {{ example }}/worker/.dev.vars.example && ! -f {{ example }}/worker/.dev.vars ]]; then cp {{ example }}/worker/.dev.vars.example {{ example }}/worker/.dev.vars; fi
+    cd {{ quote(example) }}/worker && if [[ -f .dev.vars.example && ! -f .dev.vars ]]; then cp .dev.vars.example .dev.vars; fi
 
 # Build and run an example locally with wrangler dev
-dev example port="8787": (build example) (dev-vars example)
-    cd {{ example }}/worker && exec wrangler dev --port {{ port }} --inspector-port $(({{ port }} + 1000))
+dev example port="8787": install (serve example port)
+
+# Serve an example after installing Wrangler.
+serve example port="8787": (build example) (dev-vars example)
+    exec node_modules/.bin/wrangler dev --cwd {{ quote(example) }}/worker --port {{ port }} --inspector-port $(({{ port }} + 1000))
 
 # Build and run every example locally, on ports 8787 (orders), 8788 (chat), and 8789 (poll)
+dev-all: install serve-all
+
+[private]
 [parallel]
-dev-all: (dev "orders" "8787") (dev "chat" "8788") (dev "poll" "8789")
+serve-all: (serve "orders" "8787") (serve "chat" "8788") (serve "poll" "8789")
 
 # Run an example's end-to-end tests in e2e/tests against it under wrangler dev
-e2e example port="8790": (build example) (dev-vars example)
+e2e example port="8790": install (build example) (dev-vars example)
     #!/usr/bin/env bash
     set -euo pipefail
-    source {{ root }}/scripts/wrangler-dev.sh
-    serve {{ example }}/worker {{ port }}
-    cd {{ root }}
+    source {{ quote(root) }}/scripts/wrangler-dev.sh
+    serve {{ quote(example) }}/worker {{ port }}
+    cd {{ quote(root) }}
     PARTYLINE_E2E_{{ uppercase(example) }}_URL=http://localhost:{{ port }} \
         cargo test --locked -p partyline-e2e --test {{ example }} -- --test-threads=1
 
 # Build and deploy an example to Cloudflare Workers. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, or log in with wrangler.
-deploy example: (build example)
-    cd {{ example }}/worker && wrangler deploy
+[positional-arguments]
+deploy example *args: install (build example)
+    node_modules/.bin/wrangler deploy --cwd "$1/worker" "${@:2}"
+
+# Deploy a named preview with its own Durable Objects.
+preview example name: install (build example) (preview-built example name)
+
+# Upload an already built preview, as in CI.
+[positional-arguments]
+preview-built example name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    args=(preview --cwd "$1/worker" --name "$2")
+    if [[ $1 == chat ]]; then
+        # A fresh key per deployment, independent of production and .dev.vars.
+        key=$(mktemp)
+        trap 'rm -f "$key"' EXIT
+        node -e 'console.log(JSON.stringify({SESSION_SECRET: require("node:crypto").randomBytes(32).toString("hex")}))' > "$key"
+        args+=(--secrets-file "$key")
+    fi
+    node_modules/.bin/wrangler "${args[@]}"
 
 # Build and deploy every example to Cloudflare Workers
 [confirm("Deploy every example to Cloudflare Workers?")]
-[parallel]
 deploy-all: (deploy "orders") (deploy "chat") (deploy "poll")

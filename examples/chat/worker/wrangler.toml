@@ -1,9 +1,12 @@
 name = "partyline-chat"
 main = "build/index.js"
 compatibility_date = "2026-09-01"
+preview_urls = true
 
-# [build]
-# command = "worker-build --release"
+# Bind to this preview's own object, not the production Worker.
+[[previews.durable_objects.bindings]]
+name = "CHAT_CHANNEL"
+class_name = "ChatChannel"
 
 [[durable_objects.bindings]]
 name = "CHAT_CHANNEL"
@@ -14,8 +17,10 @@ tag = "v1"
 new_sqlite_classes = ["ChatChannel"]
 
 # The signing key for session cookies and access tokens: `SESSION_SECRET`, at least 32
-# characters. Local runs read it from .dev.vars (copy .dev.vars.example). To deploy, set it
-# with `npx wrangler secret put SESSION_SECRET`.
+# characters. Local runs read it from .dev.vars (copy .dev.vars.example). Pass a separate
+# --secrets-file on first deployment; later deployments inherit the Worker secret.
+[secrets]
+required = ["SESSION_SECRET"]
 
 # The Dioxus web client. Build it with `dx bundle --package chat-web --platform web --release`
 # from the workspace root and copy target/dx/chat-web/release/web/public here.

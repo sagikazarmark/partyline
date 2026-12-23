@@ -1,6 +1,3 @@
-[graph]
-all-features = true
-
 [licenses]
 allow = [
   "Apache-2.0",

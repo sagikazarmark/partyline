@@ -1,7 +1,7 @@
 # How to deploy a partyline Worker to Cloudflare
 
 This guide covers what a partyline Worker needs in production: the Durable Object migrations, secrets, a custom domain, and rate limits.
-[`examples/poll`](../../examples/poll) uses all of them. Its [wrangler.toml](../../examples/poll/worker/wrangler.toml) is a working reference.
+The poll example's [wrangler.toml](../../examples/poll/worker/wrangler.toml) shows the migrations, bindings and rate limits. [Chat](../../examples/chat/README.md#deployment) uses a signing secret.
 
 ## Deploy
 
@@ -12,7 +12,8 @@ npx wrangler login
 npx wrangler deploy
 ```
 
-`wrangler deploy` runs the `[build]` command (`worker-build --release`), uploads the Worker and the assets, and applies new migrations.
+`wrangler deploy` runs the `[build]` command if configured, uploads the Worker and the assets, and applies new migrations.
+The examples build the Worker separately with `worker-build --release` before calling Wrangler.
 
 To build and deploy an example in one step, run this in `devenv shell` from the workspace root:
 
@@ -21,6 +22,7 @@ just examples deploy poll
 ```
 
 Wrangler uses your `wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the environment.
+See [the example deployment guide](../../examples/README.md#deploy-to-cloudflare) for dry runs, isolated previews and GitHub Actions setup.
 
 ## Durable Object migrations
 

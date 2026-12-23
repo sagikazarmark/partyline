@@ -1,9 +1,12 @@
 name = "partyline-orders"
 main = "build/index.js"
 compatibility_date = "2026-09-01"
+preview_urls = true
 
-# [build]
-# command = "worker-build --release"
+# Bind to this preview's own object, not the production Worker.
+[[previews.durable_objects.bindings]]
+name = "ORDER_CHANNEL"
+class_name = "OrderChannel"
 
 [[durable_objects.bindings]]
 name = "ORDER_CHANNEL"
@@ -13,7 +16,7 @@ class_name = "OrderChannel"
 tag = "v1"
 new_sqlite_classes = ["OrderChannel"]
 
-# The Dioxus web client. Build it with `dx bundle` in ../web and copy the output here.
+# The Dioxus web client. `just examples web orders` builds it from the workspace root.
 [assets]
 directory = "./public"
 binding = "ASSETS"

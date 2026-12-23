@@ -17,39 +17,40 @@ The Dioxus hooks are tested in a real `VirtualDom` against a local server in `cr
 The tests run with [just](https://just.systems), in `devenv shell`, which provides every tool. CI runs the same recipes.
 
 ```shell
+# All CI checks, including deployment dry runs
+just ci
+
 # Layers 1-3 (native) and the hook tests, with formatting, lints, and docs
 just check
 
 # Layer 3 (browser), in headless Chrome against the orders example under wrangler dev
 just browser
 
-# Layer 4, against the orders and chat examples and the e2e fixture under wrangler dev
+# Layer 4, against all examples and the e2e fixture under wrangler dev
 just e2e
 
 # Layer 4, against one of them
 just examples e2e orders
 just examples e2e chat
+just examples e2e poll
 just e2e-fixture
 ```
 
-`just browser` needs Chrome and a matching `chromedriver`. Set `CHROMEDRIVER` to the driver's path if it is not on the `PATH`.
-`just e2e` and `just browser` build the examples they need first, and run `wrangler dev` on ports 8790 to 8792. `just examples e2e` takes the port as a second argument and defaults to 8790.
+Devenv supplies Chrome and a matching `chromedriver` for `just browser`.
+`just e2e` and `just browser` build the examples they need first, and run `wrangler dev` on ports 8790 to 8793. `just examples e2e` takes the port as a second argument and defaults to 8790.
 They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-dev.sh), which waits until the Worker answers and stops it when the tests end.
 
 ### In CI
 
 [CI](../.github/workflows/ci.yaml) runs the same recipes in parallel jobs:
 
-- One job runs `just check` and `just links`.
-- Each example builds in its own job. The orders and chat jobs also run `just examples e2e`, and the orders job runs `just browser`.
+- `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds.
+- `just audit` and `just deny` check dependencies and licenses.
+- Each example runs `just examples package` and `just examples e2e` in its own job. The orders job also runs `just browser`.
 - One job runs `just e2e-fixture`.
+- `just links` checks relative links and anchors in Markdown with [lychee](https://lychee.cli.rs), offline.
 
-CI also runs these checks:
-
-| Check | What it proves |
-| --- | --- |
-| `just examples build <example>` | Every example builds |
-| `just links` | Every relative link and anchor in the Markdown files resolves. Links to other sites are not checked. It uses [lychee](https://lychee.cli.rs) |
+The [deployment workflow](../examples/README.md#github-actions) uses the tested Worker and web assets.
 
 CI does not check the minimum supported Rust version. To check that the four published crates build on Rust 1.91, natively and for wasm32, run:
 
