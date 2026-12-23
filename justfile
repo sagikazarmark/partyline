@@ -33,10 +33,11 @@ clippy:
 test:
     cargo test --workspace --exclude partyline-e2e --all-features --locked
 
-# Build the docs of the published crates, failing on warnings
+# Build the published docs, including browser sockets and the Worker on wasm32
 [env("RUSTDOCFLAGS", "--deny warnings")]
 doc:
     cargo doc {{ published }} --all-features --no-deps --locked
+    cargo doc -p partyline-client -p partyline-worker --target wasm32-unknown-unknown --all-features --no-deps --locked
 
 # Audit Cargo.lock for vulnerable crates.
 audit:

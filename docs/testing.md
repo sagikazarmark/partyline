@@ -44,7 +44,7 @@ They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-d
 
 [CI](../.github/workflows/ci.yaml) runs the same recipes in parallel jobs:
 
-- `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds.
+- `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds. `just doc` builds all four published crates natively and also checks the browser socket and Worker APIs on wasm32, with all features enabled.
 - `just audit` and `just deny` check dependencies and licenses.
 - Each example runs `just examples package` and `just examples e2e` in its own job. The orders job also runs `just browser`. Pull requests package preview builds; pushes to `main` package production builds.
 - One job runs `just e2e-fixture`.
@@ -71,6 +71,13 @@ devenv --option languages.rust.version:string 1.91.0 shell -- just msrv
 
 Run an example locally with `just examples dev orders`. See [Run the examples locally](how-to/run-examples-locally.md).
 Deploy one with `just examples deploy poll`.
+
+### Clippy pedantic rollout
+
+To check progress, run both commands from `just --dry-run clippy` with `-W clippy::pedantic` in place of `--deny warnings` locally.
+On Rust 1.100.1, Clippy reported 237 distinct diagnostics across 29 files, counting each lint at a source location once across native and wasm32 builds.
+Start with the public crates: their source accounts for 64 of the 67 `#[must_use]` candidates and all 52 missing `# Errors` sections.
+Review numeric casts separately, then address the remaining library, test and example warnings before enabling `pedantic` in the workspace.
 
 ## Layer 2 carries the main guarantee
 
