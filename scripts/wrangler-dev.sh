@@ -4,11 +4,18 @@
 # serve DIR PORT: run wrangler dev in DIR on PORT and wait until it answers HTTP,
 # or fail with its log if it exits or does not answer in 120 seconds.
 serve() {
-    local dir=$1 port=$2 log pid i
+    local dir=$1 port=$2 log pid i wrangler
+    local -a config=()
+    if [[ -f "$dir/cloudflare.config.ts" ]]; then
+        config+=(--experimental-new-config)
+    fi
+    wrangler="$(dirname "${BASH_SOURCE[0]}")/../examples/node_modules/.bin/wrangler"
     log=$(mktemp)
-    (cd "$dir" && exec wrangler dev --port "$port" --inspector-port "$((port + 1000))") >"$log" 2>&1 &
+    "$wrangler" dev "${config[@]}" --cwd "$dir" --port "$port" --inspector-port "$((port + 1000))" >"$log" 2>&1 &
     pid=$!
-    trap "kill $pid 2>/dev/null || true; wait 2>/dev/null || true" EXIT
+    # Capture the local variables now; the trap runs after serve returns.
+    # shellcheck disable=SC2064
+    trap "kill $pid 2>/dev/null || true; wait $pid 2>/dev/null || true; rm -f $(printf %q "$log")" EXIT
 
     for ((i = 0; i < 120; i++)); do
         if curl -s --max-time 2 -o /dev/null "http://localhost:$port/"; then

@@ -48,20 +48,33 @@ Or by hand. Requirements: the Dioxus CLI (`dx`), `worker-build` (`cargo install 
 
 ```shell
 # From the workspace root. `dx` fails inside a member directory.
+npm ci --prefix examples --ignore-scripts
 dx bundle --package chat-web --platform web --release
 mkdir -p examples/chat/worker/public
 cp -r target/dx/chat-web/release/web/public/. examples/chat/worker/public/
 cd examples/chat/worker
 cp .dev.vars.example .dev.vars
 worker-build --release
-npx wrangler dev
+../../node_modules/.bin/wrangler dev --experimental-new-config
 ```
 
 Restart `wrangler dev` after each web build: it does not pick up new assets while it runs.
 
 Open <http://localhost:8787/>.
 
-To deploy, set a random secret of at least 32 characters with `npx wrangler secret put SESSION_SECRET`. Do not deploy the stand-in sign-in.
+## Deployment
+
+Replace the stand-in sign-in before making chat public. For the first production
+deployment, create a JSON file outside the repository containing `SESSION_SECRET`,
+a random string of at least 32 characters. Pass its absolute path:
+
+```shell
+just examples deploy chat --secrets-file /path/to/chat-secrets.json
+```
+
+Subsequent deployments inherit the Worker secret. To rotate it, repeat the
+deployment with a new secrets file. Named previews use fresh keys, so
+redeploying a preview signs out its users.
 
 ## Limits of the stand-in
 

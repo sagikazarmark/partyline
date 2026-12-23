@@ -1,0 +1,122 @@
+name: Deploy
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: devenv shell -- bash -e {0}
+
+jobs:
+  production:
+    name: Production (${{ matrix.example }})
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy: &examples
+      fail-fast: false
+      matrix:
+        # Only poll is a public demo by default.
+        example: ${{ fromJSON(vars.DEPLOY_EXAMPLES || '["poll"]') }}
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: deploy-production-${{ matrix.example }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - &checkout
+        name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - &setup-devenv
+        name: Set up devenv
+        uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
+
+      # Each matrix job deploys one prebuilt Worker from the shared CLI directory.
+      - &download
+        name: Download Cloudflare Build Output
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: example-${{ matrix.example }}
+          path: examples/.cloudflare/output/v1
+
+      - &install
+        name: Install Cloudflare CLI
+        run: just examples install
+
+      - &auth-cf
+        name: Authenticate to Cloudflare
+        uses: cf-contrib/cloudflare-sts@cc2136fe4db4051f40b44e25571e799fdcf5a056 # v0.23.2
+        with:
+          url: https://cloudflare-sts-api.mark-sagikazar.workers.dev
+          scopes: ${{ github.repository }}:ci.deploy
+
+      - name: Deploy
+        id: deploy
+        uses: ./.github/actions/cf-deploy
+        with:
+          working-directory: examples
+          shell: devenv shell -- bash -e {0}
+          prebuilt: true
+          message: ${{ github.sha }}
+
+  preview:
+    name: Preview (${{ matrix.example }})
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+    runs-on: ubuntu-latest
+    strategy: *examples
+    environment:
+      name: preview
+      url: ${{ steps.preview.outputs.url }}
+    concurrency:
+      group: deploy-preview-${{ matrix.example }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+
+    steps:
+      - *checkout
+      - *setup-devenv
+      - *download
+      - *install
+
+      - name: Generate an isolated chat signing key
+        if: matrix.example == 'chat'
+        id: chat
+        run: |
+          key=$(mktemp)
+          just examples chat-preview-secret "$key"
+          echo "file=$key" >> "$GITHUB_OUTPUT"
+
+      - *auth-cf
+
+      - name: Deploy preview
+        id: preview
+        uses: ./.github/actions/cf-preview
+        with:
+          working-directory: examples
+          shell: devenv shell -- bash -e {0}
+          prebuilt: true
+          secrets-file: ${{ steps.chat.outputs.file }}
+          comment: true
+
+      - name: Remove chat signing key
+        if: always() && steps.chat.outputs.file
+        env:
+          KEY_FILE: ${{ steps.chat.outputs.file }}
+        shell: bash
+        run: rm -f "$KEY_FILE"

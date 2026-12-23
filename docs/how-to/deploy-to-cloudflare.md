@@ -1,31 +1,32 @@
 # How to deploy a partyline Worker to Cloudflare
 
 This guide covers what a partyline Worker needs in production: the Durable Object migrations, secrets, a custom domain, and rate limits.
-[`examples/poll`](../../examples/poll) uses all of them. Its [wrangler.toml](../../examples/poll/worker/wrangler.toml) is a working reference.
+The poll example's [cloudflare.config.ts](../../examples/poll/worker/cloudflare.config.ts) shows SQLite exports, bindings and rate limits. [Chat](../../examples/chat/README.md#deployment) uses a signing secret.
 
 ## Deploy
 
-From the Worker's directory, after you build the web client into `public/`:
+For an app with a `wrangler.toml` like the [tutorial](../tutorial/first-channel.md), run these commands from the Worker's directory after building the web client into `public/`:
 
 ```shell
 npx wrangler login
 npx wrangler deploy
 ```
 
-`wrangler deploy` runs the `[build]` command (`worker-build --release`), uploads the Worker and the assets, and applies new migrations.
+`wrangler deploy` runs the `[build]` command if configured, uploads the Worker and the assets, and applies new migrations.
 
-To build and deploy an example in one step, run this in `devenv shell` from the workspace root:
+The repository examples use the Cloudflare CLI (`cf`). They build the Worker with `worker-build --release`, package it with the web client and deploy the prebuilt output. Run this in `devenv shell` from the workspace root:
 
 ```shell
 just examples deploy poll
 ```
 
-Wrangler uses your `wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the environment.
+See [the example deployment guide](../../examples/README.md#deploy-to-cloudflare) for authentication, isolated previews and GitHub Actions setup.
 
 ## Durable Object migrations
 
 The hub stores its log in SQLite, so every class that embeds a hub must use the SQLite storage backend.
-Declare it in the migration that creates the class:
+In `cloudflare.config.ts`, declare the class with `exports.durableObject({ storage: "sqlite" })`.
+In `wrangler.toml`, declare it in the migration that creates the class:
 
 ```toml
 [[durable_objects.bindings]]
@@ -107,13 +108,13 @@ Without `/partyline/*` in `run_worker_first`, upgrades get `index.html` and fail
 
 ## Compatibility date
 
-The examples pin `compatibility_date = "2026-09-01"`, the date partyline is tested with.
+The examples pin `compatibilityDate: "2026-09-01"`, the date partyline is tested with.
 Hibernation, the WebSocket auto-response, and close handling depend on compatibility flags, so test before you move an existing Worker to a much newer date.
 
 ## Before going public
 
-- [ ] Every hub class is in `new_sqlite_classes`.
-- [ ] Secrets are set with `wrangler secret put`.
+- [ ] Every hub class uses SQLite storage.
+- [ ] Required secrets are set on the Worker.
 - [ ] Write routes have a rate limit.
 - [ ] The connect route authorizes, or the channel is meant to be public.
 - [ ] Retention suits the audience: `HubConfig::retain_events`, `retain_for`. See [Limits](../explanation/limits.md).

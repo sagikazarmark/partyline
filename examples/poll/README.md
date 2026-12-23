@@ -55,12 +55,13 @@ Or by hand. Requirements: the Dioxus CLI (`dx`), `worker-build` (`cargo install 
 
 ```shell
 # From the workspace root. `dx` fails inside a member directory.
+npm ci --prefix examples --ignore-scripts
 dx bundle --package poll-web --platform web --release
 mkdir -p examples/poll/worker/public
 cp -r target/dx/poll-web/release/web/public/. examples/poll/worker/public/
 cd examples/poll/worker
 worker-build --release
-npx wrangler dev
+../../node_modules/.bin/wrangler dev --experimental-new-config
 ```
 
 Restart `wrangler dev` after each web build: it does not pick up new assets while it runs.
@@ -69,27 +70,29 @@ Open <http://localhost:8787/present> and <http://localhost:8787/>. See [Deploy t
 
 ## Deploy the demo
 
-This example is the public demo. Deploy it after a release, so it runs the released code.
+This is the public demo. [GitHub Actions](../README.md#github-actions) deploys
+it after CI passes on `main` and creates named previews for eligible pull requests.
+To deploy your own copy, follow the steps below.
 
 ### What it uses
 
-Taken from [`examples/poll/worker/wrangler.toml`](worker/wrangler.toml):
+Taken from [`examples/poll/worker/cloudflare.config.ts`](worker/cloudflare.config.ts):
 
 | Resource | Configuration | Setup needed |
 | --- | --- | --- |
-| Durable Objects | `PollObject` and `ActivityChannel`, both in `new_sqlite_classes` of migration `v1` | None. `wrangler deploy` applies the migration |
+| Durable Objects | `PollObject` and `ActivityChannel`, both exported with SQLite storage | None. Cloudflare reconciles the classes on deploy |
 | Rate limiting | `VOTE_LIMITER`: 20 votes per client IP per 10 seconds | None. The binding is created on deploy |
 | Static assets | The web client in `./public` | Build it first, below |
-| Custom domain | Commented out in `routes` | Set your domain, below |
+| Custom domain | Commented out in `domains` | Set your domain, below |
 
 The demo needs no secrets, no KV namespace, and no D1 database.
 
 ### Steps
 
-1. Set the domain. In `examples/poll/worker/wrangler.toml`, uncomment the `routes` line and set your subdomain. The zone must be in the Cloudflare account you deploy to. Do not commit your domain if the repository is public and the domain is private.
+1. To use a custom domain, uncomment `domains` in `examples/poll/worker/cloudflare.config.ts` and set your subdomain. The zone must be in the Cloudflare account you deploy to.
 
-   ```toml
-   routes = [{ pattern = "partyline.example.com", custom_domain = true }]
+   ```ts
+   domains: ["partyline.example.com"],
    ```
 
 2. Build and deploy, in `devenv shell` from the workspace root:
@@ -98,17 +101,19 @@ The demo needs no secrets, no KV namespace, and no D1 database.
    just examples deploy poll
    ```
 
-   Wrangler uses your `wrangler login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the environment. The API token needs the "Edit Cloudflare Workers" permissions, and "Zone: Workers Routes: Edit" on the zone for the custom domain. Cloudflare creates the DNS record itself.
+   The CLI uses your `cf auth login` session, or `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` from the environment. The API token needs the "Edit Cloudflare Workers" permissions, and "Zone: Workers Routes: Edit" on the zone for the custom domain. Cloudflare creates the DNS record itself.
 
    Or by hand, from the workspace root:
 
    ```shell
+   npm ci --prefix examples --ignore-scripts
    dx bundle --package poll-web --platform web --release
    mkdir -p examples/poll/worker/public
    cp -r target/dx/poll-web/release/web/public/. examples/poll/worker/public/
    cd examples/poll/worker
    worker-build --release
-   npx wrangler deploy
+   ../../node_modules/.bin/cf-wrangler build
+   ../../node_modules/.bin/cf deploy --prebuilt
    ```
 
 3. Open `/present` on the domain and vote from a phone.

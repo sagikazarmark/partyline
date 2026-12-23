@@ -25,7 +25,9 @@ impl Transport for NativeSocket {
 
     async fn connect(&self, url: &str) -> Result<NativeConn, TransportError> {
         // Use ring when no process-wide crypto provider is installed. Ignore the error when
-        // the app installed one already.
+        // the app installed one already. Keep the existing ring fallback for mobile builds;
+        // rustls 0.23.48 deprecated it because it lacks post-quantum support.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let (inner, _response) = tokio_tungstenite::connect_async(url)
             .await

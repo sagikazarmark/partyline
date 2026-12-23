@@ -8,27 +8,85 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: devenv shell -- bash -e {0}
+
 jobs:
-  check:
-    name: Check
+  fmt:
+    name: Format
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
+      - &checkout
+        name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Set up devenv
+      - &setup-devenv
+        name: Set up devenv
         uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
 
-      - name: Cache the Cargo build
+      - run: just fmt
+
+  clippy:
+    name: Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-devenv
+      - &rust-cache
+        name: Set up Rust cache
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          key: check
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cmd-format: devenv shell -- {0}
 
-      - name: Check
-        run: devenv shell -- just check
+      - run: just clippy
 
-      - name: Check links
-        run: devenv shell -- just links
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-devenv
+      - *rust-cache
+      - run: just test
+
+  doc:
+    name: Doc
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-devenv
+      - *rust-cache
+      - run: just doc
+      - run: just links
+
+  audit:
+    name: Audit
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-devenv
+      - run: just audit
+
+  deny:
+    name: Deny
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-devenv
+      - run: just deny
+
+  e2e-fixture:
+    name: End-to-end tests (fixture)
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *setup-devenv
+      - *rust-cache
+      - run: just e2e-fixture
 
   examples:
     name: Example (${{ matrix.example }})
@@ -36,53 +94,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - example: orders
-            e2e: true
-            browser: true
-          - example: chat
-            e2e: true
-          - example: poll
+        example: [orders, chat, poll]
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - *checkout
+      - *setup-devenv
+      - *rust-cache
 
-      - name: Set up devenv
-        uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
+      # Previews and production require different Cloudflare Build Output.
+      - name: Package and test the example
+        run: >-
+          just examples::package ${{ matrix.example }} ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
+          examples::e2e ${{ matrix.example }} 8790
+          ${{ matrix.example == 'orders' && 'browser' || '' }}
 
-      - name: Cache the Cargo build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Upload Cloudflare Build Output
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          key: examples-${{ matrix.example }}
+          name: example-${{ matrix.example }}
+          path: examples/${{ matrix.example }}/worker/.cloudflare/output/v1
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
-      # The end-to-end tests build the example first.
-      - name: Build the example
-        if: ${{ !matrix.e2e }}
-        run: devenv shell -- just examples build ${{ matrix.example }}
-
-      - name: Build the example and run its end-to-end tests
-        if: ${{ matrix.e2e }}
-        run: devenv shell -- just examples e2e ${{ matrix.example }}
-
-      # The runner image ships Chrome and a matching chromedriver.
-      - name: Browser tests
-        if: ${{ matrix.browser }}
-        run: CHROMEDRIVER="$CHROMEWEBDRIVER/chromedriver" devenv shell -- just browser
-
-  e2e-fixture:
-    name: End-to-end tests (fixture)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up devenv
-        uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
-
-      - name: Cache the Cargo build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: e2e-fixture
-
-      - name: End-to-end tests
-        run: devenv shell -- just e2e-fixture
+  deploy:
+    name: Deploy
+    needs: [fmt, clippy, tests, doc, audit, deny, e2e-fixture, examples]
+    if: >-
+      github.event_name == 'push' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+       github.event.pull_request.user.type != 'Bot')
+    uses: ./.github/workflows/deploy.yaml
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
