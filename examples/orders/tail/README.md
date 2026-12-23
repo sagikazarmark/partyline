@@ -1,23 +1,23 @@
-# orders-tail
+# Partyline orders CLI example
 
-A native command-line client for the [orders example](..). It follows one order and prints every event and every status change.
-It shows `partyline-client` on tokio, with the native transport, outside Dioxus.
+**Follow an order from the terminal with [Partyline](../../../README.md).**
 
-## Run it
+`orders-tail` prints events and connection status changes using the native
+`partyline-client` transport on Tokio, without Dioxus.
 
-Start the orders example first, for example with `just examples dev orders`. Then:
+[Project](../../../README.md) · [Orders](../README.md) · [Documentation](../../../docs/README.md) · [API reference](https://docs.rs/partyline-client)
+
+## Run locally
+
+Start the [orders app](../README.md#run-locally) and open <http://localhost:8787/>.
+From the repository root in a second terminal with Rust installed, run:
 
 ```bash
 cargo run -p orders-tail -- http://localhost:8787 demo
 ```
 
-| Argument | Meaning |
-| --- | --- |
-| Base URL | The Worker's origin. `http` and `https` become `ws` and `wss` |
-| Order ID | The channel ID. The web client shows the order `demo` |
-| Cursor | Optional. `{epoch}.{seq}`: resume after this event. Without it, the client receives live events only |
-
-Change the status in the browser. The terminal prints lines like these:
+Once the status is `Open`, change the order status and add a note in the
+browser. The terminal prints lines like these:
 
 ```text
 status Connecting
@@ -30,4 +30,15 @@ Stop the Worker and start it again to see the reconnect: `Waiting { .. }`, then 
 Press Ctrl-C to close the socket with 1000. The client prints its last cursor; pass it as the third argument to resume from there.
 It exits with status 0 after Ctrl-C, and 1 when the client stops for any other reason, such as a terminal close code or an event it cannot decode.
 
-Status lines are printed with `{:?}`, so they show every field of `Status`, such as the attempt number and the last close code.
+## Configuration
+
+| Argument | Meaning |
+|---|---|
+| Base URL | The Worker's origin. `http` and `https` become `ws` and `wss`. |
+| Order ID | The channel ID. The web client shows the order `demo`. |
+| Cursor | Optional. `{epoch}.{seq}` resumes after this event. Without it, the client receives live events only. |
+
+## Source code
+
+The [native client](src/native.rs) prints the full connection status,
+including the attempt number and last close code when available.
