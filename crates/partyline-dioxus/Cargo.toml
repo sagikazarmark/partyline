@@ -10,27 +10,29 @@ keywords.workspace = true
 categories.workspace = true
 
 [dependencies]
+partyline = { workspace = true }
+partyline-client = { workspace = true }
+
 dioxus = { workspace = true, features = ["macro", "hooks", "signals"] }
-futures.workspace = true
-partyline.workspace = true
-partyline-client.workspace = true
+futures = { workspace = true }
 # Already a dependency of `dioxus-core`.
-tracing = { version = "0.1.41", default-features = false, features = ["std"] }
+tracing = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-futures-timer.workspace = true
+futures-timer = { workspace = true }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-futures-timer = { workspace = true, features = ["wasm-bindgen"] }
 partyline-client = { workspace = true, features = ["web-wake"] }
 
+futures-timer = { workspace = true, features = ["wasm-bindgen"] }
+
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-serde.workspace = true
+serde = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
 tokio-tungstenite = { workspace = true, features = ["connect", "handshake"] }
 
-[package.metadata.release]
-release = true
-
 [lints]
 workspace = true
+
+[package.metadata.release]
+release = true

@@ -12,7 +12,7 @@ This guide shows two ways to run an example on your machine: one `just` command,
 
 You need [devenv](https://devenv.sh). It provides Rust, `dx`, `worker-build`, Node.js, and [just](https://just.systems). The recipes install the locked Cloudflare CLI and Wrangler. From the workspace root:
 
-```shell
+```bash
 devenv shell
 just examples dev orders
 ```
@@ -27,7 +27,7 @@ You can also use `devenv up` or start one managed process, such as `devenv up ex
 Devenv allocates another port if the preferred port is busy.
 To list every recipe:
 
-```shell
+```bash
 just --list examples
 ```
 
@@ -35,7 +35,7 @@ just --list examples
 
 You need the Dioxus CLI (`dx`), `worker-build` (`cargo install worker-build`), and Node.js.
 
-```shell
+```bash
 # From the workspace root. dx fails inside a member directory.
 npm ci --prefix examples --ignore-scripts
 dx bundle --package orders-web --platform web --release
@@ -52,11 +52,19 @@ For `chat`, first copy `examples/chat/worker/.dev.vars.example` to `.dev.vars`.
 
 `wrangler dev` does not pick up new assets while it runs: restart it after each web build.
 
+## Change the styles
+
+All three web clients use Tailwind CSS v4 through the Dioxus CLI. Edit
+`web/tailwind.css` or the classes in `web/src/` inside the example.
+`dx` compiles the result to `web/assets/tailwind.css`. The `asset!` macro
+checks for that file at compile time, so include the regenerated CSS when
+committing a style change. This keeps `cargo check` usable without `dx`.
+
 ## Follow an order from the terminal
 
 With the orders example running, the native client in [`examples/orders/tail`](../../examples/orders/tail) prints each event and status change:
 
-```shell
+```bash
 cargo run -p orders-tail -- http://localhost:8787 demo
 ```
 
@@ -64,7 +72,7 @@ cargo run -p orders-tail -- http://localhost:8787 demo
 
 ## Run the end-to-end tests
 
-```shell
+```bash
 # Against all three examples and the e2e fixture
 just e2e
 

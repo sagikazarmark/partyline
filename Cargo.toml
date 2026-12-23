@@ -1,29 +1,14 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/partyline",
-    "crates/partyline-client",
-    "crates/partyline-dioxus",
-    "crates/partyline-worker",
-    "examples/chat/shared",
-    "examples/chat/worker",
-    "examples/chat/web",
-    "examples/orders/shared",
-    "examples/orders/worker",
-    "examples/orders/web",
-    "examples/orders/tail",
-    "examples/poll/shared",
-    "examples/poll/worker",
-    "examples/poll/web",
+    "crates/*",
+    "examples/chat/*",
+    "examples/orders/*",
+    "examples/poll/*",
     "e2e",
     "e2e/fixture",
 ]
-default-members = [
-    "crates/partyline",
-    "crates/partyline-client",
-    "crates/partyline-dioxus",
-    "crates/partyline-worker",
-]
+default-members = ["crates/*"]
 
 [workspace.package]
 version = "0.6.0"
@@ -35,55 +20,56 @@ keywords = ["websocket", "durable-objects", "dioxus", "realtime", "cloudflare"]
 categories = ["web-programming::websocket", "wasm"]
 
 [workspace.dependencies]
-partyline = { version = "0.6.0", path = "crates/partyline" }
-partyline-client = { version = "0.6.0", path = "crates/partyline-client" }
-partyline-dioxus = { version = "0.6.0", path = "crates/partyline-dioxus" }
-partyline-worker = { version = "0.6.0", path = "crates/partyline-worker" }
+chat-shared = { path = "examples/chat/shared" }
+orders-shared = { path = "examples/orders/shared" }
+partyline = { path = "crates/partyline", version = "0.6.0" }
+partyline-client = { path = "crates/partyline-client", version = "0.6.0" }
+partyline-dioxus = { path = "crates/partyline-dioxus", version = "0.6.0" }
+partyline-worker = { path = "crates/partyline-worker", version = "0.6.0" }
+poll-shared = { path = "examples/poll/shared" }
 
-serde = { version = "1.0", features = ["derive"] }
-serde_json = { version = "1.0", features = ["raw_value"] }
-thiserror = "2.0"
-
+dioxus = { version = "0.7.10", default-features = false }
 futures = { version = "0.3.31", default-features = false, features = ["std", "async-await"] }
 futures-timer = "3.0.3"
 gloo-net = { version = "0.8", default-features = false, features = ["websocket"] }
 js-sys = "0.3"
-wasm-bindgen = "0.2"
-wasm-bindgen-futures = "0.4"
-web-sys = "0.3"
+proptest = "1.11"
+rustls = { version = "0.23", default-features = false }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = { version = "1.0", features = ["raw_value"] }
+sha2 = "0.11"
+thiserror = "2.0"
 tokio = { version = "1", default-features = false }
 tokio-tungstenite = { version = "0.30", default-features = false }
-rustls = { version = "0.23", default-features = false }
-
-dioxus = { version = "0.7.10", default-features = false }
+tracing = { version = "0.1.41", default-features = false, features = ["std"] }
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+wasm-bindgen-test = "0.3"
+web-sys = "0.3"
 worker = "0.9.0"
 
-proptest = "1.11"
-wasm-bindgen-test = "0.3"
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
 
-# cargo-release, driven by the Release workflow: bumps the shared version, commits, pushes, and publishes to crates.io.
+[workspace.lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
 [workspace.metadata.release]
 # Only published crates opt in, so examples and tests stay out of the release version group.
 release = false
-# The Release workflow commits the version bump, without a signing key.
-# sign-commit = true
-sign-tag = true
 shared-version = true
 consolidate-commits = true
 allow-branch = ["main"]
 pre-release-commit-message = "chore: release v{{version}}"
 tag-message = "Release {{version}}"
 tag-name = "v{{version}}"
-
-[workspace.lints.rust]
-missing_docs = "warn"
-unsafe_code = "forbid"
-rust_2018_idioms = { level = "warn", priority = -1 }
-
-[workspace.lints.clippy]
-all = { level = "warn", priority = -1 }
-
-[profile.release]
-lto = true
-opt-level = "s"
-codegen-units = 1

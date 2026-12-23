@@ -2,27 +2,36 @@
 
 [![crates.io](https://img.shields.io/crates/v/partyline-client?style=flat-square)](https://crates.io/crates/partyline-client)
 [![docs.rs](https://img.shields.io/docsrs/partyline-client?style=flat-square)](https://docs.rs/partyline-client)
+[![Rust version](https://img.shields.io/crates/msrv/partyline-client?style=flat-square)](https://crates.io/crates/partyline-client)
 
-> partyline is inspired by [PartyKit](https://www.partykit.io/) but is not a port. It is not affiliated with Cloudflare or PartyKit, and is not wire-compatible with PartyServer or partysocket.
+**Subscribe to a [partyline](https://github.com/sagikazarmark/partyline) channel over a browser or native WebSocket.**
 
-The client of [partyline](https://github.com/sagikazarmark/partyline). It connects the core state machine to a real socket and real timers.
+`connect` returns a driver future and never spawns it. Use your browser executor
+or run it on Tokio for native socket I/O.
 
-It is runtime-agnostic: `connect` returns a driver future and never spawns, so Dioxus, tokio, or `wasm-bindgen-futures` can run it.
+## Quick start
 
-| Target | Transport | Built on |
-| --- | --- | --- |
-| `wasm32` | `BrowserSocket` | `gloo-net`. Same-origin cookies are sent with the handshake |
-| Native | `NativeSocket` | `tokio-tungstenite` with `rustls` and the Mozilla roots. No system OpenSSL. Needs a tokio runtime |
+For a browser client, add:
 
-## Usage
+```bash
+cargo add partyline-client futures wasm-bindgen-futures
+```
+
+In an async function, subscribe to your shared `Orders` channel using the ID
+and cursor from an initial snapshot. Supply your application's `apply`,
+`refetch`, and `show` handlers.
 
 ```rust
+use futures::StreamExt;
+use partyline_client::{BaseUrl, ClientEvent, ConnectOptions};
+use wasm_bindgen_futures::spawn_local;
+
 let (handle, mut events, driver) = partyline_client::connect::<Orders>(ConnectOptions {
     since: Some(head),
     ..ConnectOptions::new(BaseUrl::SameOrigin, order_id.clone())
 });
 
-spawn(driver); // the caller chooses the executor
+spawn_local(driver);
 
 while let Some(msg) = events.next().await {
     match msg {
@@ -31,12 +40,34 @@ while let Some(msg) = events.next().await {
         ClientEvent::Status(status) => show(status),
     }
 }
-
-handle.wake(); // connect now, or probe an open socket
-handle.stop(); // close with 1000 and end the driver
 ```
 
-## Status
+Keep the handle alive for the lifetime of the subscription. Call `handle.stop()`
+to close with code 1000 and end the driver.
+
+## Examples
+
+The [Orders CLI](https://github.com/sagikazarmark/partyline/tree/main/examples/orders/tail)
+shows how to set an explicit base URL and follow events with Tokio.
+
+## Feature flags
+
+| Feature | Default | Description |
+|---|:---:|---|
+| `tracing` | | Log driver inputs and outputs at `trace` and transport errors at `debug`. |
+| `web-wake` | | Wake on `visibilitychange`, `online`, `pageshow` from the back-forward cache, `resume` after a freeze, and network changes where supported. |
+
+## Platform support
+
+| Platform | Support | Notes |
+|---|---|---|
+| Browser | Supported | `BrowserSocket` uses `gloo-net`. The browser sends same-origin cookies during the handshake. |
+| Native | Supported | `NativeSocket` uses `tokio-tungstenite`, `rustls`, and Mozilla roots. No system OpenSSL is needed. |
+
+Native targets have no automatic wake source. The default heartbeat detects a
+dead socket within 35 seconds.
+
+## Connection status
 
 | Status | Meaning |
 | --- | --- |
@@ -66,21 +97,17 @@ Set a `TokenProvider`. The driver calls it before every connect and puts the res
 After a 4401 close, the provider receives `TokenRequest { refresh: true }`.
 See [how to authenticate with Clerk](https://github.com/sagikazarmark/partyline/blob/main/docs/how-to/authenticate-with-clerk.md).
 
-## Features
+## Acknowledgements
 
-| Feature | Effect |
-| --- | --- |
-| `web-wake` | Wakes the client in the browser on `visibilitychange`, `online`, `pageshow` from the back-forward cache, `resume` after a freeze, and `navigator.connection` changes where supported |
-| `tracing` | Logs every driver input and output at `trace`, and transport errors at `debug`, with the [`tracing`](https://docs.rs/tracing) crate |
-
-Native targets have no wake source. The heartbeat finds a dead socket within 35 s with the default settings.
+Partyline is inspired by [PartyKit](https://www.partykit.io/). It is unaffiliated
+with Cloudflare or PartyKit and is not wire-compatible with PartyServer or partysocket.
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 

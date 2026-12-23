@@ -2,16 +2,18 @@
 name = "chat-web"
 version = "0.0.0"
 edition.workspace = true
-publish = false
+rust-version.workspace = true
 license.workspace = true
+publish = false
 
 [dependencies]
-chat-shared = { path = "../shared" }
+chat-shared = { workspace = true }
+partyline = { workspace = true }
+partyline-dioxus = { workspace = true }
+
 dioxus = { workspace = true, features = ["web", "launch", "macro", "html", "hooks", "signals", "asset", "document"] }
 gloo-net = { workspace = true, features = ["http", "json"] }
-js-sys.workspace = true
-partyline.workspace = true
-partyline-dioxus.workspace = true
+js-sys = { workspace = true }
 
 [lints]
 workspace = true

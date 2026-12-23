@@ -16,7 +16,7 @@ The Dioxus hooks are tested in a real `VirtualDom` against a local server in `cr
 
 The tests run with [just](https://just.systems), in `devenv shell`, which provides every tool. CI runs the same recipes.
 
-```shell
+```bash
 # All CI checks, including Cloudflare builds
 just ci
 
@@ -44,17 +44,26 @@ They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-d
 
 [CI](../.github/workflows/ci.yaml) runs the same recipes in parallel jobs:
 
-- `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds.
+- `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds. `just doc` builds all four published crates natively and also checks the browser socket and Worker APIs on wasm32, with all features enabled.
 - `just audit` and `just deny` check dependencies and licenses.
 - Each example runs `just examples package` and `just examples e2e` in its own job. The orders job also runs `just browser`. Pull requests package preview builds; pushes to `main` package production builds.
 - One job runs `just e2e-fixture`.
 - `just links` checks relative links and anchors in Markdown with [lychee](https://lychee.cli.rs), offline.
 
-The [deployment workflow](../examples/README.md#github-actions) uses the tested Worker and web assets.
+The [deployment workflow](../.github/workflows/deploy.yaml) uses the tested
+Worker and web assets. By default it deploys only Poll. `DEPLOY_EXAMPLES`
+selects the examples as a JSON array. Check [deployment prerequisites](how-to/deploy-to-cloudflare.md#chat-signing-key)
+before including Chat or Orders.
+
+Each Worker's [namespace adapter](../examples/namespaces.js) keeps preview
+traffic separate from production Durable Objects. The poll also uses a
+separate rate limit namespace. Local `.dev.vars` files stay out of artifacts.
+After changing the hub, run the [hibernation check](#manual-hibernation-check)
+and [phone matrix](#layer-5-phone-matrix).
 
 CI does not check the minimum supported Rust version. To check that the four published crates build on Rust 1.91, natively and for wasm32, run:
 
-```shell
+```bash
 devenv --option languages.rust.version:string 1.91.0 shell -- just msrv
 ```
 
@@ -62,6 +71,13 @@ devenv --option languages.rust.version:string 1.91.0 shell -- just msrv
 
 Run an example locally with `just examples dev orders`. See [Run the examples locally](how-to/run-examples-locally.md).
 Deploy one with `just examples deploy poll`.
+
+### Clippy pedantic rollout
+
+To check progress, run both commands from `just --dry-run clippy` with `-W clippy::pedantic` in place of `--deny warnings` locally.
+On Rust 1.100.1, Clippy reported 237 distinct diagnostics across 29 files, counting each lint at a source location once across native and wasm32 builds.
+Start with the public crates: their source accounts for 64 of the 67 `#[must_use]` candidates and all 52 missing `# Errors` sections.
+Review numeric casts separately, then address the remaining library, test and example warnings before enabling `pedantic` in the workspace.
 
 ## Layer 2 carries the main guarantee
 
@@ -76,7 +92,7 @@ The server side of the harness calls the same `server::handshake` and `server::p
 
 Layer 4 cannot force hibernation locally. The hub is safe by construction, because it holds no state in memory. Confirm it once on a deployed Worker:
 
-1. [Deploy the demo](../examples/poll/README.md#deploy-the-demo).
+1. [Deploy the demo](how-to/deploy-to-cloudflare.md#deploy-the-poll).
 2. Open the phone view on one device. Wait until the badge shows "Live".
 3. Leave the socket idle for at least 5 minutes. The Durable Object hibernates after about 10 seconds without events.
 4. Vote from another device.

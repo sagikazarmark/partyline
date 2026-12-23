@@ -2,27 +2,40 @@
 
 [![crates.io](https://img.shields.io/crates/v/partyline-worker?style=flat-square)](https://crates.io/crates/partyline-worker)
 [![docs.rs](https://img.shields.io/docsrs/partyline-worker?style=flat-square)](https://docs.rs/partyline-worker)
+[![Rust version](https://img.shields.io/crates/msrv/partyline-worker?style=flat-square)](https://crates.io/crates/partyline-worker)
 
-> partyline is inspired by [PartyKit](https://www.partykit.io/) but is not a port. It is not affiliated with Cloudflare or PartyKit, and is not wire-compatible with PartyServer or partysocket.
+**Host WebSocket channels in a Cloudflare Durable Object.**
 
-The Cloudflare Durable Object hub of [partyline](https://github.com/sagikazarmark/partyline).
-By default each channel ID is one Durable Object that owns the sockets and the event log. One object can also hold several channels, so it can change its state and publish to all of them in one turn.
+The [partyline](https://github.com/sagikazarmark/partyline) hub uses SQLite storage
+and lets objects hibernate with sockets open. By default each channel ID is one Durable Object that owns the sockets and the event log. One object can also hold several channels, so it can change its state and publish to all of them in one turn.
 
 - **`Hub`**: embed it in your own Durable Object, or generate the object with `channel_object!`. `Hub::channel` reaches one of several channels in the object.
 - **`Connect`**: forward a client's WebSocket upgrade from the Worker.
 - **`Publisher`**: publish, read the head, close sockets by tag, and reset a channel.
 - **`reject`**: refuse an upgrade with a close code, such as 4401 or 4403.
 
-The Durable Object class must use the SQLite storage backend.
-The hub holds no state in memory and answers heartbeats with the runtime's auto-response, so the Durable Object can hibernate with sockets open.
+## Quick start
 
-## Generate the Durable Object
+In your Worker crate, add the hub and Workers runtime:
+
+```bash
+cargo add partyline-worker worker
+```
+
+Import the `Orders` channel from your [shared crate](https://docs.rs/partyline)
+and declare its Durable Object in `src/lib.rs`:
 
 ```rust
 partyline_worker::channel_object! {
     /// Durable Object for the orders channel.
     pub struct OrderChannel: Orders;
 }
+```
+
+For a second channel, `Activity`, you can customize retention:
+
+```rust
+use partyline_worker::HubConfig;
 
 partyline_worker::channel_object! {
     pub struct ActivityChannel: Activity {
@@ -33,6 +46,16 @@ partyline_worker::channel_object! {
 
 The struct name is the `class_name` in the wrangler configuration.
 `#[durable_object]` emits absolute `::worker::` paths, so your crate must depend on `worker` under that name.
+
+Bind the class and configure a SQLite migration, then forward authorized
+upgrades to it. The [first channel tutorial](https://github.com/sagikazarmark/partyline/blob/main/docs/tutorial/first-channel.md)
+walks through the configuration and a working client.
+
+## Feature flags
+
+| Feature | Default | Description |
+|---|:---:|---|
+| `http` | | Enable `Connect::forward_http` for `http::Request`, including [axum](https://github.com/sagikazarmark/partyline/blob/main/docs/how-to/use-with-axum.md). |
 
 ## Embed the hub by hand
 
@@ -101,12 +124,17 @@ Publisher::<Orders>::new(&env, "ORDER_CHANNEL")?
 One Durable Object accepts at most 32,768 WebSocket connections.
 A socket carries at most 9 app tags of at most 256 characters each. The hub adds a tenth for the socket's channel, and reserves the prefix `partyline:`.
 
+## Acknowledgements
+
+Partyline is inspired by [PartyKit](https://www.partykit.io/). It is unaffiliated
+with Cloudflare or PartyKit and is not wire-compatible with PartyServer or partysocket.
+
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <http://www.apache.org/licenses/LICENSE-2.0>)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or <http://opensource.org/licenses/MIT>)
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or <https://www.apache.org/licenses/LICENSE-2.0>)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or <https://opensource.org/licenses/MIT>)
 
 at your option.
 
