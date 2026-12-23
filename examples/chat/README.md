@@ -1,89 +1,56 @@
-# Chat example
+# Partyline chat example
 
-A chat room that only signed-in users can open. It shows authentication end to end: a token provider on the client, token checks at upgrade, the 4401 refresh path, and sign-out closing a user's sockets with 4403.
+**See how [Partyline](../../README.md) refreshes an expired token and disconnects a user across tabs.**
 
-| Directory | Contents |
-| --- | --- |
-| `shared/` | The `Chat` channel and the API types |
-| `worker/` | The Worker, the token signing, and the `ChatChannel` Durable Object |
-| `web/` | The Dioxus web client |
+This local chat room uses simulated sign-in: anyone can choose any name.
+Use two browser profiles or a regular and a private window to play both users.
 
-The sign-in is a stand-in for an identity provider: anyone can sign in as any name. Everything after sign-in works as it does with a real provider. To use Clerk, see [how to authenticate with Clerk](../../docs/how-to/authenticate-with-clerk.md).
+[Project](../../README.md) · [Examples](../README.md) · [Documentation](../../docs/README.md) · [API reference](https://docs.rs/partyline)
 
-## How it works
+## Try it
 
-| Step | Client | Worker | Clerk equivalent |
-| --- | --- | --- | --- |
-| Sign in | `POST /api/login` with a name | Sets a signed session cookie for 8 hours, and returns an access token | Clerk's sign-in and session |
-| Get a token | The token provider calls `GET /api/token` | Checks the session cookie, and returns an access token for 60 seconds | `getToken()` |
-| Connect | Sends the token in the `token` query parameter | Checks the token, then forwards with `Connect::tag(user)` | Verify the JWT in the route |
-| Token expired | Receives 4401, and calls the provider with `refresh: true` | Rejects the token with 4401 | `getToken({ skipCache: true })` |
-| Sign out | `POST /api/logout` | Clears the cookie, and closes the user's sockets with 4403 | Clerk's sign-out |
+1. [Start the app](#run-locally). Open <http://localhost:8787/> in a regular window as Alice and in a private window as Bob.
+2. Send a message from each window. Both show the author taken from the session.
+3. Wait just over a minute, then select **Reconnect** as Alice. Look for **Token rejected** followed by a fresh connection.
+4. Open another regular tab as Alice. Select **Sign out** in the first tab. The other Alice tab returns to sign-in while Bob stays connected.
 
-The token provider returns its cached token until the server rejects it, like Clerk's `getToken()`.
-The Worker accepts only the access token at upgrade, not the session cookie, so every connect goes through the token provider.
+## Run locally
 
-The two token kinds have the same format: base64url JSON claims and an HMAC-SHA256 signature, keyed with `SESSION_SECRET`.
-A `kind` claim keeps the session cookie from being used as an access token.
-
-The channel log is the message history: `ChatChannel` keeps the last 50 messages.
-The page reads the channel head, and connects with `since` set 50 messages before it, so the server replays the history.
-
-## Demo script
-
-1. Sign in as Alice in one browser window, and as Bob in a private window. A session cookie belongs to one browser, so two tabs in the same browser are the same user.
-2. Send messages from both. Each message shows the author from the session, not from the request body.
-3. Wait one minute, then press "Reconnect" in Alice's window. The server rejects the expired token with 4401, the badge shows "Token rejected", and the client gets a fresh token and connects.
-4. Open a second Alice tab, then press "Sign out" in the first. The second tab drops to the sign-in form. Bob stays connected.
-
-## Run it
-
-In `devenv shell`, one command builds and runs everything. It copies `.dev.vars.example` to `.dev.vars` first if `.dev.vars` does not exist:
+From the repository root in [devenv shell](../README.md#run-locally), run:
 
 ```bash
 just examples dev chat
 ```
 
-Or by hand. Requirements: the Dioxus CLI (`dx`), `worker-build` (`cargo install worker-build`), and Node.js.
+Open <http://localhost:8787/>. Two tabs in the same profile share a session
+cookie, so use a separate profile for the second user.
 
-```bash
-# From the workspace root. `dx` fails inside a member directory.
-npm ci --prefix examples --ignore-scripts
-dx bundle --package chat-web --platform web --release
-mkdir -p examples/chat/worker/public
-cp -r target/dx/chat-web/release/web/public/. examples/chat/worker/public/
-cd examples/chat/worker
-cp .dev.vars.example .dev.vars
-worker-build --release
-../../node_modules/.bin/wrangler dev --experimental-new-config
-```
+## Configuration
 
-Restart `wrangler dev` after each web build: it does not pick up new assets while it runs.
+| Variable | Required | Description |
+|---|---|---|
+| `SESSION_SECRET` | Worker | The start command creates `worker/.dev.vars` from the [local example](worker/.dev.vars.example) if missing. The Worker uses it to sign sessions and access tokens. |
 
-Open <http://localhost:8787/>.
+## How it works
 
-## Deployment
+| Step | [Web client](web/src/main.rs) | [Worker](worker/src/lib.rs) |
+|---|---|---|
+| Sign in | Posts a name to `/api/login` | Sets an eight-hour session cookie and returns a 60-second access token |
+| Connect | Sends the cached access token in the `token` query parameter | Verifies it at upgrade and tags the socket with the user |
+| Refresh | After `4401`, asks `/api/token` for a new token and reconnects | Checks the session cookie before issuing a replacement |
+| Sign out | Posts to `/api/logout` | Clears the cookie and closes that user's sockets with `4403` |
 
-Replace the stand-in sign-in before making chat public. For the first production
-deployment, create a JSON file outside the repository containing `SESSION_SECRET`,
-a random string of at least 32 characters. Pass its absolute path:
+The [token code](worker/src/token.rs) distinguishes the two kinds of signed
+claims. The cookie alone cannot open a socket. `ChatChannel` keeps the last
+50 messages and replays them when you join.
 
-```bash
-just examples deploy chat --secrets-file /path/to/chat-secrets.json
-```
+## Limitations
 
-Subsequent deployments inherit the Worker secret. To rotate it, repeat the
-deployment with a new secrets file. Named previews use fresh keys, so
-redeploying a preview signs out its users.
+- Two people who choose the same name are the same user to the app.
+- Signing out clears the browser cookie but does not revoke a copied session token before expiry.
+- An open socket can outlive its access token. The check happens at connection time.
 
-## Limits of the stand-in
+## Further reading
 
-- Anyone can sign in as any name, and two people with the same name are the same user.
-- Sign-out clears the cookie in that browser, but the session token stays valid until it expires. A real identity provider revokes the session on the server.
-- The token is checked at upgrade only. A socket can outlive the token that opened it.
-
-## Styles
-
-The web client uses [Tailwind CSS](https://tailwindcss.com/) v4 through the built-in support in the Dioxus CLI, like the [poll example](../poll/README.md#styles).
-`dx` compiles `web/tailwind.css` to `web/assets/tailwind.css` on every build. The compiled file is committed, so `cargo check` and CI work without `dx`.
-After you change classes, run a `dx` build and commit the updated `web/assets/tailwind.css`.
+- [Replace simulated sign-in with Clerk](../../docs/how-to/authenticate-with-clerk.md)
+- [Configure a signing key for your own Worker](../../docs/how-to/deploy-to-cloudflare.md#chat-signing-key)

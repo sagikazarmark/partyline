@@ -1,7 +1,7 @@
 # How to deploy a partyline Worker to Cloudflare
 
 This guide covers what a partyline Worker needs in production: the Durable Object migrations, secrets, a custom domain, and rate limits.
-The poll example's [cloudflare.config.ts](../../examples/poll/worker/cloudflare.config.ts) shows SQLite exports, bindings and rate limits. [Chat](../../examples/chat/README.md#deployment) uses a signing secret.
+The poll example's [cloudflare.config.ts](../../examples/poll/worker/cloudflare.config.ts) shows SQLite exports, bindings and rate limits. [Chat](#chat-signing-key) uses a signing secret.
 
 ## Deploy
 
@@ -14,13 +14,72 @@ npx wrangler deploy
 
 `wrangler deploy` runs the `[build]` command if configured, uploads the Worker and the assets, and applies new migrations.
 
-The repository examples use the Cloudflare CLI (`cf`). They build the Worker with `worker-build --release`, package it with the web client and deploy the prebuilt output. Run this in `devenv shell` from the workspace root:
+## Deploy the poll
+
+The [poll](../../examples/poll/README.md) uses the Cloudflare CLI (`cf`).
+Cloudflare creates the SQLite-backed `PollObject` and `ActivityChannel`
+classes and the `VOTE_LIMITER` binding. The poll needs no secrets, KV or D1.
+To use your own subdomain, set `domains: ["partyline.example.com"]` in the
+[Worker configuration](../../examples/poll/worker/cloudflare.config.ts),
+replacing the example with a domain in your Cloudflare account.
+
+Enter `devenv shell` at the workspace root. Authenticate with the CLI:
+
+```bash
+just examples install
+(cd examples && npx cf auth login)
+```
+
+Alternatively, export `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+The token needs permission to edit Workers and, for a custom domain, to
+edit Workers Routes on that zone. Cloudflare creates the DNS record.
+
+Build and deploy your own copy:
 
 ```bash
 just examples deploy poll
 ```
 
-See [the example deployment guide](../../examples/README.md#deploy-to-cloudflare) for authentication, isolated previews and GitHub Actions setup.
+Open `/present` on the resulting URL and scan the QR code on a phone to vote.
+For a separate copy with isolated Durable Objects and its own rate limit
+namespace, run `just examples preview poll my-test` instead.
+
+### Package without deploying
+
+`just examples package poll` builds the client and Worker and packages
+`.cloudflare/output/v1/` in the Worker directory without using credentials.
+Use `just examples package poll preview` for a preview: the two builds
+are not interchangeable.
+
+To reproduce the production steps manually from the workspace root:
+
+```bash
+npm ci --prefix examples --ignore-scripts
+dx bundle --package poll-web --platform web --release
+mkdir -p examples/poll/worker/public
+cp -r target/dx/poll-web/release/web/public/. examples/poll/worker/public/
+cd examples/poll/worker
+worker-build --release
+../../node_modules/.bin/cf-wrangler build
+```
+
+To publish the result, run `../../node_modules/.bin/cf deploy --prebuilt`
+from `examples/poll/worker/`.
+
+### Chat signing key
+
+Replace the [simulated sign-in](../../examples/chat/README.md#limitations)
+before making Chat public. For the first deployment, create a JSON file
+outside the repository with a `SESSION_SECRET` property containing a random
+string of at least 32 characters. Pass its absolute path from the workspace root:
+
+```bash
+just examples deploy chat --secrets-file /path/to/chat-secrets.json
+```
+
+Later deployments inherit the secret. Pass a new file to rotate it.
+Named previews use a fresh key on every deployment, signing out their users.
+Orders accepts anonymous writes, so add authorization before publishing it.
 
 ## Durable Object migrations
 
@@ -122,6 +181,6 @@ Hibernation, the WebSocket auto-response, and close handling depend on compatibi
 
 ## Related
 
-- [Deploy the demo](../../examples/poll/README.md#deploy-the-demo)
+- [Try the live poll](../../examples/poll/README.md#try-it)
 - [Debug a connection](debug-a-connection.md)
 - [Hibernation and cost](../explanation/hibernation-and-cost.md)

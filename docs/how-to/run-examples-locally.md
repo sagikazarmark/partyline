@@ -52,6 +52,14 @@ For `chat`, first copy `examples/chat/worker/.dev.vars.example` to `.dev.vars`.
 
 `wrangler dev` does not pick up new assets while it runs: restart it after each web build.
 
+## Change the styles
+
+All three web clients use Tailwind CSS v4 through the Dioxus CLI. Edit
+`web/tailwind.css` or the classes in `web/src/` inside the example.
+`dx` compiles the result to `web/assets/tailwind.css`. The `asset!` macro
+checks for that file at compile time, so include the regenerated CSS when
+committing a style change. This keeps `cargo check` usable without `dx`.
+
 ## Follow an order from the terminal
 
 With the orders example running, the native client in [`examples/orders/tail`](../../examples/orders/tail) prints each event and status change:

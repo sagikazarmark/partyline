@@ -50,7 +50,16 @@ They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-d
 - One job runs `just e2e-fixture`.
 - `just links` checks relative links and anchors in Markdown with [lychee](https://lychee.cli.rs), offline.
 
-The [deployment workflow](../examples/README.md#github-actions) uses the tested Worker and web assets.
+The [deployment workflow](../.github/workflows/deploy.yaml) uses the tested
+Worker and web assets. By default it deploys only Poll. `DEPLOY_EXAMPLES`
+selects the examples as a JSON array. Check [deployment prerequisites](how-to/deploy-to-cloudflare.md#chat-signing-key)
+before including Chat or Orders.
+
+Each Worker's [namespace adapter](../examples/namespaces.js) keeps preview
+traffic separate from production Durable Objects. The poll also uses a
+separate rate limit namespace. Local `.dev.vars` files stay out of artifacts.
+After changing the hub, run the [hibernation check](#manual-hibernation-check)
+and [phone matrix](#layer-5-phone-matrix).
 
 CI does not check the minimum supported Rust version. To check that the four published crates build on Rust 1.91, natively and for wasm32, run:
 
@@ -76,7 +85,7 @@ The server side of the harness calls the same `server::handshake` and `server::p
 
 Layer 4 cannot force hibernation locally. The hub is safe by construction, because it holds no state in memory. Confirm it once on a deployed Worker:
 
-1. [Deploy the demo](../examples/poll/README.md#deploy-the-demo).
+1. [Deploy the demo](how-to/deploy-to-cloudflare.md#deploy-the-poll).
 2. Open the phone view on one device. Wait until the badge shows "Live".
 3. Leave the socket idle for at least 5 minutes. The Durable Object hibernates after about 10 seconds without events.
 4. Vote from another device.
