@@ -14,7 +14,8 @@ target/
 
 .env
 
-# Wrangler and worker-build
+# Cloudflare and worker-build
+.cloudflare/
 .wrangler/
 build/
 node_modules/

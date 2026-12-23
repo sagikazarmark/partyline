@@ -1,35 +1,51 @@
-name: Deploy a Partyline example
-description: Upload a tested Worker and its assets, and report production or PR preview URLs.
+name: Deploy Cloudflare Worker
+description: Deploy with the project's installed cf CLI and report the published targets.
 
 inputs:
-  example:
-    description: Example directory under examples/.
-    required: true
+  working-directory:
+    description: Project directory containing node_modules and the Cloudflare configuration.
+    default: .
+  shell:
+    description: Shell for running cf with the project's build toolchain.
+    default: bash
+  prebuilt:
+    description: Deploy the existing production Build Output without rebuilding.
+    default: "false"
+  tag:
+    description: Tag for the Worker version.
+  message:
+    description: Message for the Worker version.
+  url:
+    description: Public URL to report instead of inferring it from deployment targets.
+  summary:
+    description: Write the deployment to the GitHub job summary.
+    default: "true"
 
 outputs:
   url:
-    description: Production or stable preview URL.
+    description: Primary public URL, empty if there is no suitable HTTP target.
     value: ${{ steps.deploy.outputs.url }}
+  version-id:
+    description: Deployed Worker version ID.
+    value: ${{ steps.deploy.outputs.version-id }}
+  targets:
+    description: JSON array of all deployment targets.
+    value: ${{ steps.deploy.outputs.targets }}
+  summary:
+    description: Deployment summary in Markdown.
+    value: ${{ steps.deploy.outputs.summary }}
 
 runs:
   using: composite
   steps:
     - name: Deploy Worker
       id: deploy
-      shell: devenv shell -- bash -e {0}
+      shell: ${{ inputs.shell }}
+      working-directory: ${{ inputs.working-directory }}
       env:
-        EXAMPLE: ${{ inputs.example }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        PREBUILT: ${{ inputs.prebuilt }}
+        VERSION_TAG: ${{ inputs.tag }}
+        VERSION_MESSAGE: ${{ inputs.message }}
+        PUBLIC_URL: ${{ inputs.url }}
+        WRITE_SUMMARY: ${{ inputs.summary }}
       run: bash "$GITHUB_ACTION_PATH/deploy.sh"
-
-    - name: Update preview comment
-      if: github.event.pull_request.number
-      continue-on-error: true
-      shell: bash
-      env:
-        GH_TOKEN: ${{ github.token }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        EXAMPLE: ${{ inputs.example }}
-        SUMMARY: ${{ steps.deploy.outputs.summary }}
-      run: bash "$GITHUB_ACTION_PATH/comment.sh"

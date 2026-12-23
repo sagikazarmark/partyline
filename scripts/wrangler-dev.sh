@@ -5,9 +5,13 @@
 # or fail with its log if it exits or does not answer in 120 seconds.
 serve() {
     local dir=$1 port=$2 log pid i wrangler
+    local -a config=()
+    if [[ -f "$dir/cloudflare.config.ts" ]]; then
+        config+=(--experimental-new-config)
+    fi
     wrangler="$(dirname "${BASH_SOURCE[0]}")/../examples/node_modules/.bin/wrangler"
     log=$(mktemp)
-    "$wrangler" dev --cwd "$dir" --port "$port" --inspector-port "$((port + 1000))" >"$log" 2>&1 &
+    "$wrangler" dev "${config[@]}" --cwd "$dir" --port "$port" --inspector-port "$((port + 1000))" >"$log" 2>&1 &
     pid=$!
     # Capture the local variables now; the trap runs after serve returns.
     # shellcheck disable=SC2064

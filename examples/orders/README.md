@@ -5,7 +5,7 @@ The smallest partyline app: follow an order's status and notes live. It is the s
 | Directory | Contents |
 | --- | --- |
 | `shared/` | The `Orders` channel and the event types |
-| `worker/` | The Worker and the `OrderChannel` Durable Object, with its wrangler configuration |
+| `worker/` | The Worker and the `OrderChannel` Durable Object, with its Cloudflare configuration |
 | `web/` | The Dioxus web client |
 | `tail/` | A native command-line client that prints the order's events and status changes |
 
@@ -23,13 +23,14 @@ Or by hand. Requirements: `worker-build` (`cargo install worker-build`), Node.js
 
 ```shell
 # From the workspace root: build the web client into the Worker's assets.
+npm ci --prefix examples --ignore-scripts
 dx bundle --package orders-web --platform web --release
 mkdir -p examples/orders/worker/public
 cp -r target/dx/orders-web/release/web/public/. examples/orders/worker/public/
 
 cd examples/orders/worker
 worker-build --release
-npx wrangler dev
+../../node_modules/.bin/wrangler dev --experimental-new-config
 ```
 
 Open <http://localhost:8787/> in two tabs, and change the status in one.

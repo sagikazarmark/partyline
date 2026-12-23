@@ -17,7 +17,7 @@ The Dioxus hooks are tested in a real `VirtualDom` against a local server in `cr
 The tests run with [just](https://just.systems), in `devenv shell`, which provides every tool. CI runs the same recipes.
 
 ```shell
-# All CI checks, including deployment dry runs
+# All CI checks, including Cloudflare builds
 just ci
 
 # Layers 1-3 (native) and the hook tests, with formatting, lints, and docs
@@ -46,7 +46,7 @@ They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-d
 
 - `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds.
 - `just audit` and `just deny` check dependencies and licenses.
-- Each example runs `just examples package` and `just examples e2e` in its own job. The orders job also runs `just browser`.
+- Each example runs `just examples package` and `just examples e2e` in its own job. The orders job also runs `just browser`. Pull requests package preview builds; pushes to `main` package production builds.
 - One job runs `just e2e-fixture`.
 - `just links` checks relative links and anchors in Markdown with [lychee](https://lychee.cli.rs), offline.
 

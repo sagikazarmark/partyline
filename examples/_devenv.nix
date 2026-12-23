@@ -39,7 +39,7 @@ in
 
   tasks."examples:install" = {
     inherit cwd;
-    description = "Install Wrangler for the examples";
+    description = "Install the Cloudflare CLI and Wrangler";
     exec = "just install";
   };
 

@@ -6,7 +6,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # Recipes run from this directory. dx runs from the workspace root, because it fails inside a member.
 root := parent_directory(source_directory())
 
-# Install the locked Wrangler CLI for the examples and the test fixture.
+# Install the locked Cloudflare CLI and Wrangler for all examples and the fixture.
 install:
     npm ci --ignore-scripts
 
@@ -27,12 +27,14 @@ web example:
     rm -rf {{ quote(example) }}/worker/public
     cp -R {{ quote(root) }}/target/dx/{{ quote(example) }}-web/release/web/public {{ quote(example) }}/worker/public
 
-# Validate all three deployment bundles without Cloudflare credentials.
+# Package all three deployment bundles without Cloudflare credentials.
 package-all: (package "orders") (package "chat") (package "poll")
 
-# Build and dry-run a deployment with the Worker's actual bindings and assets.
-package example: install (build example)
-    node_modules/.bin/wrangler deploy --dry-run --cwd {{ quote(example) }}/worker
+# Package the Worker and SPA in .cloudflare/output/v1 for production or preview.
+[arg("target", pattern="production|preview")]
+package example target="production": install (build example)
+    # Call cf's Wrangler delegate directly: all three projects share examples/node_modules.
+    cd {{ quote(example) }}/worker && CLOUDFLARE_PREVIEW_BUILD={{ if target == "preview" { "true" } else { "false" } }} ../../node_modules/.bin/cf-wrangler build
 
 # Copy an example's local variables from .dev.vars.example, unless .dev.vars exists
 [private]
@@ -42,9 +44,9 @@ dev-vars example:
 # Build and run an example locally with wrangler dev
 dev example port="8787": install (serve example port)
 
-# Serve an example after installing Wrangler.
+# Serve an example after installing the Cloudflare CLI and Wrangler.
 serve example port="8787": (build example) (dev-vars example)
-    exec node_modules/.bin/wrangler dev --cwd {{ quote(example) }}/worker --port {{ port }} --inspector-port $(({{ port }} + 1000))
+    exec node_modules/.bin/wrangler dev --experimental-new-config --cwd {{ quote(example) }}/worker --port {{ port }} --inspector-port $(({{ port }} + 1000))
 
 # Build and run every example locally, on ports 8787 (orders), 8788 (chat), and 8789 (poll)
 dev-all: install serve-all
@@ -63,28 +65,30 @@ e2e example port="8790": install (build example) (dev-vars example)
     PARTYLINE_E2E_{{ uppercase(example) }}_URL=http://localhost:{{ port }} \
         cargo test --locked -p partyline-e2e --test {{ example }} -- --test-threads=1
 
-# Build and deploy an example to Cloudflare Workers. Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, or log in with wrangler.
+# Build and deploy an example. Use cf auth login or CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 [positional-arguments]
-deploy example *args: install (build example)
-    node_modules/.bin/wrangler deploy --cwd "$1/worker" "${@:2}"
+deploy example *args: (package example "production")
+    cd "$1/worker" && ../../node_modules/.bin/cf deploy --prebuilt "${@:2}"
 
 # Deploy a named preview with its own Durable Objects.
-preview example name: install (build example) (preview-built example name)
-
-# Upload an already built preview, as in CI.
 [positional-arguments]
-preview-built example name:
+preview example name: (package example "preview")
     #!/usr/bin/env bash
     set -euo pipefail
-    args=(preview --cwd "$1/worker" --name "$2")
+    args=(previews deploy --prebuilt --preview-name "$2")
     if [[ $1 == chat ]]; then
-        # A fresh key per deployment, independent of production and .dev.vars.
         key=$(mktemp)
         trap 'rm -f "$key"' EXIT
-        node -e 'console.log(JSON.stringify({SESSION_SECRET: require("node:crypto").randomBytes(32).toString("hex")}))' > "$key"
+        just chat-preview-secret "$key"
         args+=(--secrets-file "$key")
     fi
-    node_modules/.bin/wrangler "${args[@]}"
+    cd "$1/worker"
+    ../../node_modules/.bin/cf "${args[@]}"
+
+# Write a fresh chat signing key for one preview, independent of production and .dev.vars.
+[positional-arguments]
+chat-preview-secret path:
+    umask 077 && node -e 'console.log(JSON.stringify({SESSION_SECRET: require("node:crypto").randomBytes(32).toString("hex")}))' > "$1"
 
 # Build and deploy every example to Cloudflare Workers
 [confirm("Deploy every example to Cloudflare Workers?")]

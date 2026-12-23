@@ -41,15 +41,16 @@ jobs:
         name: Set up devenv
         uses: sagikazarmark/setup-devenv@c36f9e57ca50ee1a6dad1a05a1a684e321f8096a # v0.3.0
 
+      # Each matrix job deploys one prebuilt Worker from the shared CLI directory.
       - &download
-        name: Download the tested Worker and web client
+        name: Download Cloudflare Build Output
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: example-${{ matrix.example }}
-          path: examples/${{ matrix.example }}/worker
+          path: examples/.cloudflare/output/v1
 
       - &install
-        name: Install Wrangler
+        name: Install Cloudflare CLI
         run: just examples install
 
       - &auth-cf
@@ -59,12 +60,14 @@ jobs:
           url: https://cloudflare-sts-api.mark-sagikazar.workers.dev
           scopes: ${{ github.repository }}:ci.deploy
 
-      - &deploy
-        name: Deploy
+      - name: Deploy
         id: deploy
         uses: ./.github/actions/cf-deploy
         with:
-          example: ${{ matrix.example }}
+          working-directory: examples
+          shell: devenv shell -- bash -e {0}
+          prebuilt: true
+          message: ${{ github.sha }}
 
   preview:
     name: Preview (${{ matrix.example }})
@@ -76,7 +79,7 @@ jobs:
     strategy: *examples
     environment:
       name: preview
-      url: ${{ steps.deploy.outputs.url }}
+      url: ${{ steps.preview.outputs.url }}
     concurrency:
       group: deploy-preview-${{ matrix.example }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
@@ -90,5 +93,30 @@ jobs:
       - *setup-devenv
       - *download
       - *install
+
+      - name: Generate an isolated chat signing key
+        if: matrix.example == 'chat'
+        id: chat
+        run: |
+          key=$(mktemp)
+          just examples chat-preview-secret "$key"
+          echo "file=$key" >> "$GITHUB_OUTPUT"
+
       - *auth-cf
-      - *deploy
+
+      - name: Deploy preview
+        id: preview
+        uses: ./.github/actions/cf-preview
+        with:
+          working-directory: examples
+          shell: devenv shell -- bash -e {0}
+          prebuilt: true
+          secrets-file: ${{ steps.chat.outputs.file }}
+          comment: true
+
+      - name: Remove chat signing key
+        if: always() && steps.chat.outputs.file
+        env:
+          KEY_FILE: ${{ steps.chat.outputs.file }}
+        shell: bash
+        run: rm -f "$KEY_FILE"

@@ -10,7 +10,7 @@ This guide shows two ways to run an example on your machine: one `just` command,
 
 ## With just: one command
 
-You need [devenv](https://devenv.sh). It provides Rust, `dx`, `worker-build`, Node.js, and [just](https://just.systems). The recipes install the locked Wrangler CLI. From the workspace root:
+You need [devenv](https://devenv.sh). It provides Rust, `dx`, `worker-build`, Node.js, and [just](https://just.systems). The recipes install the locked Cloudflare CLI and Wrangler. From the workspace root:
 
 ```shell
 devenv shell
@@ -37,13 +37,14 @@ You need the Dioxus CLI (`dx`), `worker-build` (`cargo install worker-build`), a
 
 ```shell
 # From the workspace root. dx fails inside a member directory.
+npm ci --prefix examples --ignore-scripts
 dx bundle --package orders-web --platform web --release
 mkdir -p examples/orders/worker/public
 cp -r target/dx/orders-web/release/web/public/. examples/orders/worker/public/
 
 cd examples/orders/worker
 worker-build --release
-npx wrangler dev
+../../node_modules/.bin/wrangler dev --experimental-new-config
 ```
 
 For another example, replace `orders` in the paths and in the package name.

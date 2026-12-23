@@ -100,20 +100,19 @@ jobs:
       - *setup-devenv
       - *rust-cache
 
-      # One just invocation shares the build between the dry run, e2e and browser tests.
+      # Previews and production require different Cloudflare Build Output.
       - name: Package and test the example
         run: >-
-          just examples::package ${{ matrix.example }}
+          just examples::package ${{ matrix.example }} ${{ github.event_name == 'pull_request' && 'preview' || 'production' }}
           examples::e2e ${{ matrix.example }} 8790
           ${{ matrix.example == 'orders' && 'browser' || '' }}
 
-      - name: Upload the tested Worker and web client
+      - name: Upload Cloudflare Build Output
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: example-${{ matrix.example }}
-          path: |
-            examples/${{ matrix.example }}/worker/build
-            examples/${{ matrix.example }}/worker/public
+          path: examples/${{ matrix.example }}/worker/.cloudflare/output/v1
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
 

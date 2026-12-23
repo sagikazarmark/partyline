@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Each example updates its own comment on this PR.
-marker="<!-- cf-preview:$EXAMPLE -->"
+# Scope the comment to both the authenticated author and this particular preview.
+marker="<!-- cf-preview:$PREVIEW_ID -->"
 body=$(printf '%s\n%s' "$marker" "$SUMMARY")
+# GraphQL binds the query variables from gh's -f and -F arguments.
 # shellcheck disable=SC2016
 comment=$(gh api graphql --paginate \
   -f owner="${GITHUB_REPOSITORY%/*}" -f repo="${GITHUB_REPOSITORY#*/}" -F number="$PR_NUMBER" \

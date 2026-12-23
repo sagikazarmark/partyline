@@ -38,5 +38,15 @@ async fn presenter_and_vote_reach_the_right_routes() -> Result<(), reqwest::Erro
     assert_eq!(tally.counts[0], before.tally.counts[0] + 1);
     assert_eq!(after.tally, tally);
     assert_ne!(after.activity_head, before.activity_head);
+
+    // Reset publishes from PollObject itself, exercising its activity namespace.
+    client
+        .post(format!("{poll}/reset"))
+        .send()
+        .await?
+        .error_for_status()?;
+    let reset: PollSnapshot = client.get(&poll).send().await?.json().await?;
+    assert_eq!(reset.tally, Tally::default());
+    assert_ne!(reset.activity_head, after.activity_head);
     Ok(())
 }

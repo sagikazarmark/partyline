@@ -53,7 +53,7 @@ msrv:
 
 # Check the relative links and anchors in the Markdown files. Links to other sites are not checked.
 links:
-    lychee --offline --no-progress --include-fragments --exclude-path target --exclude-path .devenv --exclude-path .claude --exclude-path node_modules --exclude-path .wrangler --exclude-path build --exclude-path public .
+    lychee --offline --no-progress --include-fragments --exclude-path target --exclude-path .devenv --exclude-path .claude --exclude-path node_modules --exclude-path .wrangler --exclude-path .cloudflare --exclude-path build --exclude-path public .
 
 # Build the Worker the end-to-end tests use for hooks only tests need
 fixture:

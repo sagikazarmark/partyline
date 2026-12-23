@@ -145,7 +145,7 @@ For contributors: [Testing](docs/testing.md) and the design records: the [implem
 The tools come from [devenv](https://devenv.sh): run the commands below in `devenv shell`. CI runs the same [just](https://just.systems) recipes.
 
 ```shell
-just ci                    # all CI checks, including example deployment dry runs
+just ci                    # all CI checks, including Cloudflare builds
 just check                 # formatting, lints, layers 1-3 (native), and docs
 just e2e                   # layer 4, against the examples and the fixture under wrangler dev
 just examples e2e orders   # layer 4, against one example
