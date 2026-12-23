@@ -63,6 +63,8 @@ wasm-bindgen-test = "0.3"
 
 # cargo-release, driven by the Release workflow: bumps the shared version, commits, pushes, and publishes to crates.io.
 [workspace.metadata.release]
+# Only published crates opt in, so examples and tests stay out of the release version group.
+release = false
 # The Release workflow commits the version bump, without a signing key.
 # sign-commit = true
 sign-tag = true

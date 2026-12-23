@@ -27,5 +27,8 @@ bytes = { version = "1", optional = true }
 all-features = true
 targets = ["wasm32-unknown-unknown"]
 
+[package.metadata.release]
+release = true
+
 [lints]
 workspace = true

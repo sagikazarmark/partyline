@@ -59,5 +59,8 @@ wasm-bindgen-test.workspace = true
 [package.metadata.docs.rs]
 all-features = true
 
+[package.metadata.release]
+release = true
+
 [lints]
 workspace = true

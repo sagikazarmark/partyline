@@ -17,5 +17,8 @@ thiserror.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 
+[package.metadata.release]
+release = true
+
 [lints]
 workspace = true

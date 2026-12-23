@@ -29,5 +29,8 @@ serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "time", "sync"] }
 tokio-tungstenite = { workspace = true, features = ["connect", "handshake"] }
 
+[package.metadata.release]
+release = true
+
 [lints]
 workspace = true
