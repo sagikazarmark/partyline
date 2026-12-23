@@ -16,7 +16,7 @@ The Dioxus hooks are tested in a real `VirtualDom` against a local server in `cr
 
 The tests run with [just](https://just.systems), in `devenv shell`, which provides every tool. CI runs the same recipes.
 
-```shell
+```bash
 # All CI checks, including Cloudflare builds
 just ci
 
@@ -54,7 +54,7 @@ The [deployment workflow](../examples/README.md#github-actions) uses the tested 
 
 CI does not check the minimum supported Rust version. To check that the four published crates build on Rust 1.91, natively and for wasm32, run:
 
-```shell
+```bash
 devenv --option languages.rust.version:string 1.91.0 shell -- just msrv
 ```
 

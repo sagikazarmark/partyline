@@ -7,7 +7,7 @@ partyline depends on no web framework. `Connect` takes the request type your Wor
 
 ## 1. Turn on the `http` features
 
-```shell
+```bash
 cargo add axum --no-default-features
 cargo add partyline-worker --features http
 cargo add tower-service

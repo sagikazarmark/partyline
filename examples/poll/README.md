@@ -47,13 +47,13 @@ A vote travels over HTTP: the phone sends `POST /api/polls/{id}/vote`, `PollObje
 
 In `devenv shell`, one command builds and runs everything:
 
-```shell
+```bash
 just examples dev poll
 ```
 
 Or by hand. Requirements: the Dioxus CLI (`dx`), `worker-build` (`cargo install worker-build`), and Node.js.
 
-```shell
+```bash
 # From the workspace root. `dx` fails inside a member directory.
 npm ci --prefix examples --ignore-scripts
 dx bundle --package poll-web --platform web --release
@@ -97,7 +97,7 @@ The demo needs no secrets, no KV namespace, and no D1 database.
 
 2. Build and deploy, in `devenv shell` from the workspace root:
 
-   ```shell
+   ```bash
    just examples deploy poll
    ```
 
@@ -105,7 +105,7 @@ The demo needs no secrets, no KV namespace, and no D1 database.
 
    Or by hand, from the workspace root:
 
-   ```shell
+   ```bash
    npm ci --prefix examples --ignore-scripts
    dx bundle --package poll-web --platform web --release
    mkdir -p examples/poll/worker/public

@@ -2,16 +2,16 @@
 
 | Example | What it is |
 | --- | --- |
-| [`orders`](orders) | The smallest partyline app: follow an order's status and notes live. The README quick start is a summary of it. Start here |
+| [`orders`](orders) | Start here to follow an order's status and notes live with a Worker and a Dioxus client |
 | [`chat`](chat) | Authentication: a stand-in sign-in, short-lived access tokens, the 4401 refresh path, and sign-out with 4403. Read it before you add auth to your app |
-| [`poll`](poll) | The live poll demo: a presenter view and a phone view, both channel modes, and both ways to build a Durable Object. It is deployed as the public demo |
+| [`poll`](poll) | Try the [live poll](https://partyline-poll.mark-sagikazar.workers.dev/) with a presenter view and a phone view. It uses both channel modes and both ways to build a Durable Object |
 
 Each example has three crates: `shared` (the channels and event types), `worker` (the Worker and its Durable Objects), and `web` (the Dioxus client).
 `orders` has a fourth, [`tail`](orders/tail): a native command-line client on tokio that prints an order's events.
 
 Run any example with one command, in `devenv shell` from the workspace root:
 
-```shell
+```bash
 just examples dev orders
 ```
 
@@ -28,7 +28,7 @@ at the Dioxus assets in `public/`.
 
 From `devenv shell`, replace `poll` with the example name:
 
-```shell
+```bash
 just examples package poll          # package production without credentials
 just examples package poll preview  # package a preview without credentials
 just examples preview poll my-test  # deploy a named preview

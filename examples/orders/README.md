@@ -1,6 +1,6 @@
 # Orders example
 
-The smallest partyline app: follow an order's status and notes live. It is the source of the README quick start and the fixture for the end-to-end tests.
+Follow an order's status and notes live. This example takes the [offline quick start](../../README.md#quick-start) to a Worker and a Dioxus client, and doubles as the fixture for the end-to-end tests.
 
 | Directory | Contents |
 | --- | --- |
@@ -15,13 +15,13 @@ The smallest partyline app: follow an order's status and notes live. It is the s
 
 In `devenv shell`, one command builds and runs everything:
 
-```shell
+```bash
 just examples dev orders
 ```
 
 Or by hand. Requirements: `worker-build` (`cargo install worker-build`), Node.js, and the Dioxus CLI.
 
-```shell
+```bash
 # From the workspace root: build the web client into the Worker's assets.
 npm ci --prefix examples --ignore-scripts
 dx bundle --package orders-web --platform web --release
@@ -37,7 +37,7 @@ Open <http://localhost:8787/> in two tabs, and change the status in one.
 
 To follow the same order from a terminal, run the native client next to it:
 
-```shell
+```bash
 cargo run -p orders-tail -- http://localhost:8787 demo
 ```
 

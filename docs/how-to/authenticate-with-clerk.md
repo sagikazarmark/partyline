@@ -12,7 +12,7 @@ The [chat example](../../examples/chat) runs the same flow with a stand-in sign-
 4. On sign-out, the Worker closes that user's sockets by tag with 4403, so the client does not reconnect.
 
 The Clerk session token is short-lived, so it does the job of a one-time ticket.
-The token is verified at upgrade only. A socket can outlive the token that opened it, and this is accepted in 0.1.
+The token is verified at upgrade only. A socket can outlive the token that opened it.
 
 ## 1. Provide the token on the client
 

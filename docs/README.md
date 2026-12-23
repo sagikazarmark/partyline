@@ -1,9 +1,8 @@
-# partyline documentation
+# Partyline documentation
 
-partyline pushes sequenced, resumable events from a Cloudflare Durable Object to Dioxus clients over WebSockets.
-A client that loses its connection reconnects with its last cursor. On a Log channel it receives exactly the events it missed, or a `Reset` when they are no longer retained or the replay is over its budget, and then refetches. On a Latest channel it receives the current value.
-
-The documentation has four parts. Start with the tutorial if partyline is new to you.
+Start with the [offline quick start](../README.md#quick-start) to see replay in
+action, or [build a counter](tutorial/first-channel.md) with a Worker and
+Dioxus. If you already have an app, choose a task below.
 
 ## Tutorial
 

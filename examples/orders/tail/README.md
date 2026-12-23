@@ -7,7 +7,7 @@ It shows `partyline-client` on tokio, with the native transport, outside Dioxus.
 
 Start the orders example first, for example with `just examples dev orders`. Then:
 
-```shell
+```bash
 cargo run -p orders-tail -- http://localhost:8787 demo
 ```
 

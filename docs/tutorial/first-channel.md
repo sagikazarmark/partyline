@@ -25,7 +25,7 @@ You need:
 
 ## 1. Create the workspace
 
-```shell
+```bash
 mkdir shoutbox && cd shoutbox
 cargo new --lib shared --name shoutbox-shared
 cargo new --lib worker --name shoutbox-worker
@@ -46,7 +46,7 @@ members = ["shared", "worker", "web"]
 A channel definition names the channel, picks its mode, and sets its event type.
 Both the Worker and the client compile it, so the two sides cannot disagree about the event type.
 
-```shell
+```bash
 cargo add --package shoutbox-shared partyline
 cargo add --package shoutbox-shared serde --features derive
 ```
@@ -80,7 +80,7 @@ See [Choosing a mode](../explanation/choosing-a-mode.md) for the other mode, `La
 
 ## 3. Write the Worker
 
-```shell
+```bash
 cargo add --package shoutbox-worker partyline-worker worker serde_json
 cargo add --package shoutbox-worker shoutbox-shared --path shared
 ```
@@ -174,7 +174,7 @@ Add `build/`, `public/`, and `.wrangler/` to `worker/.gitignore`.
 
 ## 5. Write the web client
 
-```shell
+```bash
 cargo add --package shoutbox-web dioxus --features web
 cargo add --package shoutbox-web partyline-dioxus
 cargo add --package shoutbox-web gloo-net --features http,json
@@ -255,7 +255,7 @@ To show the shouts posted before the page opened, load them with the head and pa
 
 Build the web client into the Worker's assets, then start the Worker:
 
-```shell
+```bash
 # From the workspace root. dx fails inside a member directory.
 dx bundle --package shoutbox-web --platform web --release
 mkdir -p worker/public
@@ -276,7 +276,7 @@ That is the client's reconnect with backoff. It reconnects with its cursor, so a
 
 The shout route accepts publishes from anyone, so a public deployment can be flooded. Before you deploy, add a rate limit to it, as in [Deploy to Cloudflare](../how-to/deploy-to-cloudflare.md), or keep the deployment private.
 
-```shell
+```bash
 cd worker
 npx wrangler login
 npx wrangler deploy

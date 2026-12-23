@@ -40,13 +40,13 @@ The page reads the channel head, and connects with `since` set 50 messages befor
 
 In `devenv shell`, one command builds and runs everything. It copies `.dev.vars.example` to `.dev.vars` first if `.dev.vars` does not exist:
 
-```shell
+```bash
 just examples dev chat
 ```
 
 Or by hand. Requirements: the Dioxus CLI (`dx`), `worker-build` (`cargo install worker-build`), and Node.js.
 
-```shell
+```bash
 # From the workspace root. `dx` fails inside a member directory.
 npm ci --prefix examples --ignore-scripts
 dx bundle --package chat-web --platform web --release
@@ -68,7 +68,7 @@ Replace the stand-in sign-in before making chat public. For the first production
 deployment, create a JSON file outside the repository containing `SESSION_SECRET`,
 a random string of at least 32 characters. Pass its absolute path:
 
-```shell
+```bash
 just examples deploy chat --secrets-file /path/to/chat-secrets.json
 ```
 

@@ -49,7 +49,7 @@ Open the browser's developer tools, Network tab, filter by "WS". The connect req
 
 ## 4. Read the Worker logs
 
-```shell
+```bash
 npx wrangler tail <worker-name>
 ```
 
@@ -69,7 +69,7 @@ A failed publish shows up in your Worker as an error from `Publisher::publish`, 
 
 The `tracing` feature of `partyline-client` logs every input and output of the client state machine at trace level, and transport errors at debug level.
 
-```shell
+```bash
 cargo add partyline-client --features tracing
 ```
 

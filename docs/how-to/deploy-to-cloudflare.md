@@ -7,7 +7,7 @@ The poll example's [cloudflare.config.ts](../../examples/poll/worker/cloudflare.
 
 For an app with a `wrangler.toml` like the [tutorial](../tutorial/first-channel.md), run these commands from the Worker's directory after building the web client into `public/`:
 
-```shell
+```bash
 npx wrangler login
 npx wrangler deploy
 ```
@@ -16,7 +16,7 @@ npx wrangler deploy
 
 The repository examples use the Cloudflare CLI (`cf`). They build the Worker with `worker-build --release`, package it with the web client and deploy the prebuilt output. Run this in `devenv shell` from the workspace root:
 
-```shell
+```bash
 just examples deploy poll
 ```
 
@@ -50,7 +50,7 @@ Rules for later changes:
 
 Values like signing keys are secrets, not `[vars]`. Set them per Worker:
 
-```shell
+```bash
 npx wrangler secret put SESSION_SECRET
 ```
 

@@ -20,7 +20,7 @@ Use it to test the code that turns events into state: a reducer, a `Reset` handl
 
 `partyline` is already a dependency of your shared crate. Add `proptest` for property tests if you want them:
 
-```shell
+```bash
 cargo add --dev proptest
 ```
 
