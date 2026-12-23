@@ -1,166 +1,169 @@
 # partyline
 
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/sagikazarmark/partyline/ci.yaml?style=flat-square)](https://github.com/sagikazarmark/partyline/actions/workflows/ci.yaml)
+[![CI](https://img.shields.io/github/actions/workflow/status/sagikazarmark/partyline/ci.yaml?style=flat-square&label=CI)](https://github.com/sagikazarmark/partyline/actions/workflows/ci.yaml)
 [![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/sagikazarmark/partyline/badge?style=flat-square)](https://securityscorecards.dev/viewer/?uri=github.com/sagikazarmark/partyline)
 [![crates.io](https://img.shields.io/crates/v/partyline?style=flat-square)](https://crates.io/crates/partyline)
 [![docs.rs](https://img.shields.io/docsrs/partyline?style=flat-square)](https://docs.rs/partyline)
+[![Rust version](https://img.shields.io/crates/msrv/partyline?style=flat-square)](https://crates.io/crates/partyline)
 
-> partyline is inspired by [PartyKit](https://www.partykit.io/) but is not a port. It is not affiliated with Cloudflare or PartyKit, and is not wire-compatible with PartyServer or partysocket.
+**Send resumable events from Cloudflare Durable Objects to Rust clients over WebSockets.**
 
-**Sequenced, resumable events from a Cloudflare Durable Object to Dioxus clients over WebSockets.**
-A client that loses its connection reconnects with its last cursor and receives exactly the events it missed.
+Define an event type once and share it between your Worker and client. When a
+connection drops, the client reconnects with its last cursor. An order tracker
+can replay retained status changes; a live poll can skip straight to the latest tally.
 
-**Live demo:** a live poll that an audience opens on their phones. See [`examples/poll`](examples/poll).
+[Live demo](https://partyline-poll.mark-sagikazar.workers.dev/) · [Examples](examples/) · [Documentation](docs/README.md) · [API reference](https://docs.rs/partyline)
 
 ## Features
 
-- **Shared types.** You define each event type once and use it in the Durable Object and in the client.
-- **Resume.** Delivery is at least once, with a per-channel sequence number. The client removes duplicates.
-- **Two channel modes.** Log mode keeps an event log and replays it. Latest mode keeps only the most recent value.
-- **Several channels per object.** One Durable Object can hold a shared feed and a private view per user, and publish to all of them in the same turn as its state change.
-- **Free when idle.** The hub keeps nothing in memory, so the Durable Object can hibernate with sockets open.
-- **Web and native.** The client runs on Dioxus web (wasm), desktop, and mobile.
-- **Testable offline.** All reconnect and resume logic is a pure state machine.
+- 🦀 **Shared types** — Use the same Rust channel definition on both sides.
+- 🔄 **Automatic recovery** — Reconnect with backoff and discard duplicate events.
+- 📡 **Two channel modes** — Replay a log or synchronize just the latest value.
+- 🔀 **Multiple channels** — Publish to a shared feed and private views in one Durable Object turn.
+- 💤 **Hibernation** — Keep sockets open while the Durable Object sleeps.
+- 🪝 **Dioxus hooks** — Read connection status, fold events into state, or follow a live value.
+- 🧪 **Offline testing** — Simulate disconnects and retries in virtual time.
 
 ## Crates
 
-| Crate | Use it in | Contents |
-| --- | --- | --- |
-| [`partyline`](crates/partyline) | Both sides | Protocol types, the sans-IO client state machine, replay rules, a loopback test harness |
-| [`partyline-worker`](crates/partyline-worker) | The Worker | The Durable Object `Hub`, the `channel_object!` macro, `Connect` and `Publisher` |
-| [`partyline-client`](crates/partyline-client) | The client | WebSocket transports for web and native, the runtime-agnostic driver |
-| [`partyline-dioxus`](crates/partyline-dioxus) | The client | `use_channel`, `use_channel_latest`, `use_channel_reducer`, `PartylineProvider` |
+| Crate | Description | Version | Documentation |
+|---|---|---|---|
+| [`partyline`](crates/partyline/) | Define shared channels and test replay offline. | [![crates.io](https://img.shields.io/crates/v/partyline?style=flat-square)](https://crates.io/crates/partyline) | [![docs.rs](https://img.shields.io/docsrs/partyline?style=flat-square)](https://docs.rs/partyline) |
+| [`partyline-worker`](crates/partyline-worker/) | Host the channel in a Durable Object and publish events from a Worker. | [![crates.io](https://img.shields.io/crates/v/partyline-worker?style=flat-square)](https://crates.io/crates/partyline-worker) | [![docs.rs](https://img.shields.io/docsrs/partyline-worker?style=flat-square)](https://docs.rs/partyline-worker) |
+| [`partyline-client`](crates/partyline-client/) | Connect a browser or native client without Dioxus. | [![crates.io](https://img.shields.io/crates/v/partyline-client?style=flat-square)](https://crates.io/crates/partyline-client) | [![docs.rs](https://img.shields.io/docsrs/partyline-client?style=flat-square)](https://docs.rs/partyline-client) |
+| [`partyline-dioxus`](crates/partyline-dioxus/) | Subscribe in components with hooks for events, snapshots, and reducers. | [![crates.io](https://img.shields.io/crates/v/partyline-dioxus?style=flat-square)](https://crates.io/crates/partyline-dioxus) | [![docs.rs](https://img.shields.io/docsrs/partyline-dioxus?style=flat-square)](https://docs.rs/partyline-dioxus) |
 
 ## Quick start
 
-This is a summary of [`examples/orders`](examples/orders), simplified.
+Try a disconnect and replay locally with the same client state machine and
+replay rules used by the network transports. No Cloudflare account is needed.
 
-**1. Define the channel** in a crate that the Worker and the client share:
+```bash
+cargo new replay-demo
+cd replay-demo
+cargo add partyline
+```
+
+Replace `src/main.rs` with:
 
 ```rust
+use partyline::testing::{Faults, Loopback};
 use partyline::{Channel, Mode};
 
-pub struct Orders;
+struct Orders;
 
 impl Channel for Orders {
     const NAME: &'static str = "orders";
     const MODE: Mode = Mode::Log;
-    type Event = OrderEvent; // Serialize + Deserialize + Clone
-}
-```
-
-**2. Add the Durable Object** to the Worker. One order is one Durable Object. It owns the order and embeds the channel's hub, so it applies and publishes each event in one turn:
-
-```rust
-#[durable_object]
-pub struct OrderChannel {
-    hub: Hub<Orders>,
+    type Event = String;
 }
 
-impl DurableObject for OrderChannel {
-    fn new(state: State, _env: Env) -> Self {
-        Self { hub: Hub::new(state, HubConfig::default()) }
+fn main() {
+    let mut link = Loopback::<Orders>::new(1, Faults::NONE);
+    link.start();
+    link.settle();
+    link.publish(&"packed".to_owned());
+    link.settle();
+
+    link.disconnect();
+    link.publish(&"shipped".to_owned());
+    link.settle();
+
+    for (seq, status) in link.events() {
+        println!("{seq}: {status}");
     }
-
-    async fn fetch(&self, req: Request) -> Result<Response> {
-        match req.path().as_str() {
-            // The order and the channel head it was read at, in one turn.
-            "/order" => Response::from_json(&OrderSnapshot {
-                order: self.load()?,
-                head: self.hub.head()?,
-            }),
-            // WebSocket upgrades and the hub's own routes. `Publisher::publish` lands here:
-            // the closure applies each event in the same turn as the hub stores and sends it.
-            _ => self.hub.fetch_with(req, |event| self.apply(event)).await,
-        }
-    }
-
-    // websocket_message, websocket_close, websocket_error, and alarm delegate to the hub.
-    partyline_worker::hub_handlers!(hub);
 }
 ```
 
-The class must use the SQLite storage backend:
-
-```toml
-# wrangler.toml
-[[durable_objects.bindings]]
-name = "ORDER_CHANNEL"
-class_name = "OrderChannel"
-
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["OrderChannel"]
+```bash
+cargo run
 ```
 
-A channel with no state of its own needs no hand-written object: `channel_object! { pub struct ActivityChannel: Activity; }` generates it.
-[`examples/poll`](examples/poll) uses both forms.
+The client prints `1: packed` and `2: shipped` in order, even though the second
+event was published while it was offline. `settle()` advances the virtual clock.
 
-**3. Route upgrades and publish** from the Worker:
+Next, [build your first channel](docs/tutorial/first-channel.md) with a real
+Worker and Dioxus client. The tutorial covers the shared crate, SQLite-backed
+Durable Object, WebSocket upgrade route, and subscription.
 
-```rust
-// GET /partyline/orders/{id}. Match the path and decode the ID, authorize, then forward.
-let Some(Ok(connect)) = Connect::<Orders>::from_path(&req.path()) else {
-    return reject(close::BAD_REQUEST, "invalid id");
-};
-connect.forward(&env, "ORDER_CHANNEL", req).await
+## Examples
 
-// From any code path:
-Publisher::<Orders>::new(&env, "ORDER_CHANNEL")?
-    .publish(&order_id, &OrderEvent::StatusChanged { status })
-    .await?;
-```
+| Example | What to try |
+|---|---|
+| [Orders](examples/orders/) | Follow an order from its initial snapshot, then receive updates in Dioxus or a [native CLI](examples/orders/tail/). |
+| [Chat](examples/chat/) | Refresh a short-lived access token and close sockets on sign-out. |
+| [Poll](examples/poll/) | Run a [live poll](https://partyline-poll.mark-sagikazar.workers.dev/) with a presenter screen and phone voters. |
 
-**4. Load, then subscribe** in a Dioxus component. The page loads the order and its head with one request, then subscribes from that head, so no event between the two is lost:
-
-```rust
-#[component]
-fn OrderStatus(id: String, initial: Order, head: Cursor) -> Element {
-    let mut order = use_signal(|| initial);
-    let channel = use_channel::<Orders>(
-        ChannelOptions::new(id.clone()).since(head),
-        move |msg| match msg {
-            ChannelMessage::Event(event) => order.write().apply(&event),
-            ChannelMessage::Reset => { /* refetch the order */ }
-        },
-    );
-    // Render `order` and `channel.status()`.
-}
-```
+[Run the examples locally](docs/how-to/run-examples-locally.md) to try them with your own changes.
 
 ## Documentation
 
-The [documentation index](docs/README.md) lists every page. Good places to start:
+| I want to… | Start here |
+|---|---|
+| Understand connection and replay | [How partyline works](docs/explanation/how-it-works.md) |
+| Pick a delivery model | [Choosing a mode](docs/explanation/choosing-a-mode.md) |
+| Avoid a gap after fetching initial state | [Load, then subscribe](docs/how-to/load-then-subscribe.md) |
+| Test recovery without a network | [Loopback testing](docs/how-to/test-your-app-with-loopback.md) |
+| Deploy a Worker | [Deploy to Cloudflare](docs/how-to/deploy-to-cloudflare.md) |
+| Implement a client in another language | [Protocol reference](docs/protocol.md) |
 
-- [Tutorial: your first channel](docs/tutorial/first-channel.md)
-- [How partyline works](docs/explanation/how-it-works.md)
-- [Choosing a mode](docs/explanation/choosing-a-mode.md)
-- [Protocol reference](docs/protocol.md)
-- [How to authenticate connections with Clerk](docs/how-to/authenticate-with-clerk.md)
+See the [documentation index](docs/README.md) for all guides.
 
-For contributors: [Testing](docs/testing.md) and the design records: the [implementation plan](docs/design/plan.md) and the [M0 spike notes](docs/design/m0-spike.md).
+## Feature flags
 
-## Development
+### `partyline-client`
 
-The tools come from [devenv](https://devenv.sh): run the commands below in `devenv shell`. CI runs the same [just](https://just.systems) recipes.
+| Feature | Default | Description |
+|---|:---:|---|
+| `tracing` | | Log driver inputs, outputs, and transport errors. |
+| `web-wake` | | Probe the connection when a browser tab resumes or the network changes. Enabled by `partyline-dioxus` on WASM. |
 
-```shell
-just ci                    # all CI checks, including Cloudflare builds
-just check                 # formatting, lints, layers 1-3 (native), and docs
-just e2e                   # layer 4, against the examples and the fixture under wrangler dev
-just examples e2e orders   # layer 4, against one example
-just browser               # layer 3 (browser), in headless Chrome
-just examples dev orders   # run an example on http://localhost:8787
-just                       # list workspace recipes
-just examples              # list example recipes
-```
+### `partyline-worker`
 
-`devenv up` runs all three examples. See [Examples](examples/README.md) for individual
-servers, Cloudflare deployments, and pull request previews.
+| Feature | Default | Description |
+|---|:---:|---|
+| `http` | | Use `Connect::forward_http` with `http::Request`, including [axum](docs/how-to/use-with-axum.md). |
 
-The minimum supported Rust version is 1.91, the higher of what `dioxus` and `worker` require. CI does not check it; see [Testing](docs/testing.md) to check it locally.
+## Platform support
 
-The four crates share one version and are released together under one `v{version}` tag by the [Release workflow](.github/workflows/release.yaml). Run it from the Actions tab with a bump (`patch`, `minor`, `major`) or an exact version.
+| Platform | Support | Notes |
+|---|---|---|
+| Cloudflare Workers | Supported | Use SQLite-backed Durable Objects for the hub. |
+| Browser | Supported | The client uses browser WebSockets and defaults to the page origin in Dioxus. |
+| Native | Supported | Desktop, mobile, and CLI clients use Tokio for socket I/O. |
+
+## Compatibility
+
+The four packages share one release version and declare Rust 1.91 as the minimum.
+The hooks target Dioxus 0.7. For clients that stay open across deployments, see
+[evolving event types](docs/how-to/evolve-event-types.md).
+
+## Delivery guarantees
+
+Log mode uses at-least-once delivery with per-channel sequence numbers and
+client-side deduplication. If the cursor is too old, replay exceeds its budget,
+or the channel was reset, the client receives `Reset`. Refetch the snapshot and
+its cursor together. Latest mode intentionally skips intermediate values.
+See [retention and replay limits](docs/explanation/limits.md).
+
+## Security considerations
+
+Authenticate the caller and authorize access to the requested channel before
+forwarding an upgrade. Apply the same checks to writes. A channel ID is not a
+credential. The Orders example accepts anonymous writes and Chat uses a
+stand-in sign-in flow; replace these before public deployment.
+
+## Related projects
+
+| Project | Description |
+|---|---|
+| [dioxus-clerk](https://github.com/sagikazarmark/dioxus-clerk) | [Authenticate connections with Clerk](docs/how-to/authenticate-with-clerk.md) and close a user's sockets on sign-out. |
+
+## Acknowledgements
+
+Partyline is inspired by [PartyKit](https://www.partykit.io/). It is an
+independent implementation, unaffiliated with Cloudflare or PartyKit, and is
+not wire-compatible with PartyServer or partysocket.
 
 ## License
 
