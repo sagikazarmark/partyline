@@ -20,12 +20,14 @@ else
   examples/node_modules/.bin/wrangler deploy --cwd "examples/$EXAMPLE/worker" --message "$COMMIT"
   deploy=$(jq -ces 'map(select(.type == "deploy")) | last' "$output")
   version=$(jq -er '.version_id | strings | select(test("^[a-zA-Z0-9_-]+$"))' <<<"$deploy")
-  # Prefer a custom domain over workers.dev when both are enabled.
+  targets=$(jq -c '.targets // []' <<<"$deploy")
+
+  # Wrangler can list workers.dev first, even when a custom domain is configured.
   url=$(jq -r '
-    first(.targets[] | select(test("^[a-zA-Z0-9.-]+ \\(custom domain")) | "https://" + split(" ")[0])
-    // first(.targets[] | select(test("^https://[^*[:space:]]+$")))
+    first(.[] | select(test("^[a-zA-Z0-9.-]+ \\(custom domain")) | "https://" + split(" ")[0])
+    // first(.[] | select(test("^https?://[^*[:space:]]+$")))
     // ""
-  ' <<<"$deploy")
+  ' <<<"$targets")
   summary=$(printf '%s\n' \
     "### ☁️ $EXAMPLE production" '' \
     '| Version | URL |' '| --- | --- |' \
