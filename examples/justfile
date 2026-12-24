@@ -73,22 +73,7 @@ deploy example *args: (package example "production")
 # Deploy a named preview with its own Durable Objects.
 [positional-arguments]
 preview example name: (package example "preview")
-    #!/usr/bin/env bash
-    set -euo pipefail
-    args=(previews deploy --prebuilt --preview-name "$2")
-    if [[ $1 == chat ]]; then
-        key=$(mktemp)
-        trap 'rm -f "$key"' EXIT
-        just chat-preview-secret "$key"
-        args+=(--secrets-file "$key")
-    fi
-    cd "$1/worker"
-    ../../node_modules/.bin/cf "${args[@]}"
-
-# Write a fresh chat signing key for one preview, independent of production and .dev.vars.
-[positional-arguments]
-chat-preview-secret path:
-    umask 077 && node -e 'console.log(JSON.stringify({SESSION_SECRET: require("node:crypto").randomBytes(32).toString("hex")}))' > "$1"
+    cd "$1/worker" && ../../node_modules/.bin/cf previews deploy --prebuilt --preview-name="$2"
 
 # Build and deploy every example to Cloudflare Workers
 [confirm("Deploy every example to Cloudflare Workers?")]

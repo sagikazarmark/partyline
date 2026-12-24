@@ -77,8 +77,20 @@ string of at least 32 characters. Pass its absolute path from the workspace root
 just examples deploy chat --secrets-file /path/to/chat-secrets.json
 ```
 
-Later deployments inherit the secret. Pass a new file to rotate it.
-Named previews use a fresh key on every deployment, signing out their users.
+Later production deployments inherit the secret. Pass a new file to rotate it.
+
+Before creating Chat previews or enabling Chat in `DEPLOY_EXAMPLES`, set a
+**different** random `SESSION_SECRET` of at least 32 characters in the Worker's
+Preview base config. From the repository root after `just examples install`:
+
+```bash
+examples/node_modules/.bin/wrangler preview base-config secret put SESSION_SECRET --worker-name partyline-chat
+```
+
+New previews share this preview-only key and keep it across redeployments.
+Existing previews with their own key can keep that override; recreate them
+to pick up the base config.
+
 Orders accepts anonymous writes, so add authorization before publishing it.
 
 ## Durable Object migrations
