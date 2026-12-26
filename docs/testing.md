@@ -20,6 +20,10 @@ The tests run with [just](https://just.systems), in `devenv shell`, which provid
 # All CI checks, including Cloudflare builds
 just ci
 
+# Workspace and fixture checks, or just the hosted examples
+just ci-lib
+just demo ci
+
 # Layers 1-3 (native) and the hook tests, with formatting, lints, and docs
 just check
 
@@ -46,12 +50,12 @@ They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-d
 
 - `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds. `just doc` builds all four published crates natively and also checks the browser socket and Worker APIs on wasm32, with all features enabled.
 - `just audit` and `just deny` check dependencies and licenses.
-- Each example runs `just examples package` and `just examples e2e` in its own job. The orders job also runs `just browser`. Pull requests package preview builds; pushes to `main` package production builds.
+- [Demo / CI](../.github/workflows/demo-ci.yaml) runs `just examples package` and `just examples e2e` in one job per example. The orders job also runs `just browser`. Pull requests package preview builds; pushes to `main` package production builds.
 - One job runs `just e2e-fixture`.
 - `just links` checks relative links and anchors in Markdown with [lychee](https://lychee.cli.rs), offline.
 
-The [deployment workflow](../.github/workflows/deploy.yaml) uses the tested
-Worker and web assets. By default it deploys only Poll. `DEPLOY_EXAMPLES`
+After all checks pass, CI calls [Demo / Deploy](../.github/workflows/demo-deploy.yaml)
+with the tested Worker and web assets. By default it deploys only Poll. `DEPLOY_EXAMPLES`
 selects the examples as a JSON array. Check [deployment prerequisites](how-to/deploy-to-cloudflare.md#chat-signing-key)
 before including Chat or Orders.
 

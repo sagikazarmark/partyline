@@ -6,6 +6,9 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 # Build, run, and deploy the examples
 mod examples
 
+# Check all hosted examples together.
+mod demo
+
 # The published crates
 published := "-p partyline -p partyline-client -p partyline-dioxus -p partyline-worker"
 
@@ -13,7 +16,10 @@ published := "-p partyline -p partyline-client -p partyline-dioxus -p partyline-
 native_only := "--exclude partyline-e2e --exclude orders-tail"
 
 # Run the CI checks, including the example builds and browser tests.
-ci: check audit deny links e2e browser examples::package-all
+ci: ci-lib demo::ci
+
+# Run workspace checks and the fixture tests.
+ci-lib: check audit deny links e2e-fixture
 
 # Run every Rust check: formatting, lints, tests, and docs
 check: fmt clippy test doc
@@ -61,7 +67,10 @@ fixture:
     cd e2e/fixture && worker-build --release
 
 # Run every end-to-end test against the examples and the fixture under wrangler dev.
-e2e: (examples::e2e "orders" "8790") (examples::e2e "chat" "8792") (examples::e2e "poll" "8793") e2e-fixture
+e2e: e2e-examples e2e-fixture
+
+# Exercise all three example Workers.
+e2e-examples: (examples::e2e "orders" "8790") (examples::e2e "chat" "8792") (examples::e2e "poll" "8793")
 
 # Run the end-to-end tests against the fixture under wrangler dev
 e2e-fixture: examples::install fixture

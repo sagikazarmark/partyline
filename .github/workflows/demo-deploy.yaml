@@ -1,4 +1,4 @@
-name: Deploy
+name: Demo / Deploy
 
 on:
   workflow_call:
@@ -21,10 +21,10 @@ jobs:
         # Only poll is a public demo by default.
         example: ${{ fromJSON(vars.DEPLOY_EXAMPLES || '["poll"]') }}
     environment:
-      name: production
+      name: demo-production
       url: ${{ steps.deploy.outputs.url }}
     concurrency:
-      group: deploy-production-${{ matrix.example }}
+      group: demo-deploy-production-${{ matrix.example }}
       cancel-in-progress: false
     permissions:
       contents: read
@@ -78,10 +78,10 @@ jobs:
     runs-on: ubuntu-latest
     strategy: *examples
     environment:
-      name: preview
+      name: demo-preview
       url: ${{ steps.preview.outputs.url }}
     concurrency:
-      group: deploy-preview-${{ matrix.example }}-${{ github.event.pull_request.number }}
+      group: demo-deploy-preview-${{ matrix.example }}-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     permissions:
       contents: read
