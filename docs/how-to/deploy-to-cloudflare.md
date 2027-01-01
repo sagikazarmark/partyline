@@ -46,25 +46,11 @@ namespace, run `just examples preview poll my-test` instead.
 
 ### Package without deploying
 
-`just examples package poll` builds the client and Worker and packages
-`.cloudflare/output/v1/` in the Worker directory without using credentials.
-Use `just examples package poll preview` for a preview: the two builds
-are not interchangeable.
-
-To reproduce the production steps manually from the workspace root:
-
-```bash
-npm ci --prefix examples --ignore-scripts
-dx bundle --package poll-web --platform web --release
-mkdir -p examples/poll/worker/public
-cp -r target/dx/poll-web/release/web/public/. examples/poll/worker/public/
-cd examples/poll/worker
-worker-build --release
-../../node_modules/.bin/cf-wrangler build
-```
-
-To publish the result, run `../../node_modules/.bin/cf deploy --prebuilt`
-from `examples/poll/worker/`.
+Run `just examples build poll` from the repository root. Nix builds the
+client and Worker, and Just stages `public/` and `build/` beside `entry.js`.
+For a manual deployment, run `just examples install`, change to
+`examples/poll/worker/` and run `../../node_modules/.bin/cf deploy`.
+The preview command uses the same inputs.
 
 ### Chat signing key
 

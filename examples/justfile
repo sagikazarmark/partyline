@@ -9,32 +9,27 @@ root := parent_directory(source_directory())
 # Install the locked Cloudflare CLI and Wrangler for all examples and the fixture.
 install:
     npm ci --ignore-scripts
+    # cf resolves Wrangler next to each Worker's package.json.
+    for worker in {chat,orders,poll}/worker; do \
+        if [[ ! -e "$worker/node_modules" ]]; then ln -s ../../node_modules "$worker/node_modules"; fi; \
+    done
 
 # Build every example in parallel
 [parallel]
 build-all: (build "orders") (build "chat") (build "poll")
 
-# Build an example: its Worker and its web client
-build example: (worker example) (web example)
-
-# Build an example's Worker with worker-build
-worker example:
-    cd {{ quote(example) }}/worker && worker-build --release
-
-# Build an example's web client with dx and copy it to the Worker's assets
-web example:
-    cd {{ quote(root) }} && dx bundle --package {{ quote(example) }}-web --platform web --release --debug-symbols false
-    rm -rf {{ quote(example) }}/worker/public
-    cp -R {{ quote(root) }}/target/dx/{{ quote(example) }}-web/release/web/public {{ quote(example) }}/worker/public
-
-# Package all three deployment bundles without Cloudflare credentials.
-package-all: (package "orders") (package "chat") (package "poll")
-
-# Package the Worker and SPA in .cloudflare/output/v1 for production or preview.
-[arg("target", pattern="production|preview")]
-package example target="production": install (build example)
-    # Call cf's Wrangler delegate directly: all three projects share examples/node_modules.
-    cd {{ quote(example) }}/worker && CLOUDFLARE_PREVIEW_BUILD={{ if target == "preview" { "true" } else { "false" } }} ../../node_modules/.bin/cf-wrangler build
+# Stage only the selected example's Worker modules and static files.
+[arg("example", pattern="orders|chat|poll")]
+[working-directory("..")]
+build example:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    attr=outputs.examples.{{ example }}
+    out=$(devenv build --no-tui "$attr" | jq -er --arg attr "$attr" '.[$attr]')
+    cd examples/{{ example }}/worker
+    rm -rf build public
+    cp -R "$out"/{build,public} .
+    chmod -R u+w build public
 
 # Copy an example's local variables from .dev.vars.example, unless .dev.vars exists
 [private]
@@ -56,7 +51,11 @@ dev-all: install serve-all
 serve-all: (serve "orders" "8787") (serve "chat" "8788") (serve "poll" "8789")
 
 # Run an example's end-to-end tests in e2e/tests against it under wrangler dev
-e2e example port="8790": install (build example) (dev-vars example)
+e2e example port="8790": (build example) (test-staged example port)
+
+# CI downloads the same files that the preview uses.
+[arg("example", pattern="orders|chat|poll")]
+test-staged example port="8790": install (dev-vars example)
     #!/usr/bin/env bash
     set -euo pipefail
     source {{ quote(root) }}/scripts/wrangler-dev.sh
@@ -67,13 +66,13 @@ e2e example port="8790": install (build example) (dev-vars example)
 
 # Build and deploy an example. Use cf auth login or CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.
 [positional-arguments]
-deploy example *args: (package example "production")
-    cd "$1/worker" && ../../node_modules/.bin/cf deploy --prebuilt "${@:2}"
+deploy example *args: install (build example)
+    cd "$1/worker" && ../../node_modules/.bin/cf deploy "${@:2}"
 
 # Deploy a named preview with its own Durable Objects.
 [positional-arguments]
-preview example name: (package example "preview")
-    cd "$1/worker" && ../../node_modules/.bin/cf previews deploy --prebuilt --preview-name="$2"
+preview example name: install (build example)
+    cd "$1/worker" && ../../node_modules/.bin/cf previews deploy --preview-name="$2"
 
 # Build and deploy every example to Cloudflare Workers
 [confirm("Deploy every example to Cloudflare Workers?")]

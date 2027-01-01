@@ -50,12 +50,13 @@ They start `wrangler dev` with [`scripts/wrangler-dev.sh`](../scripts/wrangler-d
 
 - `just fmt`, `just clippy`, `just test` and `just doc` check the Rust workspace. Clippy covers native and wasm32 builds. `just doc` builds all four published crates natively and also checks the browser socket and Worker APIs on wasm32, with all features enabled.
 - `just audit` and `just deny` check dependencies and licenses.
-- [Demo / CI](../.github/workflows/demo-ci.yaml) runs `just examples package` and `just examples e2e` in one job per example. The orders job also runs `just browser`. Pull requests package preview builds; pushes to `main` package production builds.
+- The build matrix uploads each example’s Nix-built Worker and client. [Demo / CI](../.github/workflows/demo-ci.yaml) downloads those files and runs `just examples test-staged` in one job per example. The orders job also runs `just browser-staged`.
 - One job runs `just e2e-fixture`.
 - `just links` checks relative links and anchors in Markdown with [lychee](https://lychee.cli.rs), offline.
 
-After all checks pass, CI calls [Demo / Deploy](../.github/workflows/demo-deploy.yaml)
-with the tested Worker and web assets. By default it deploys only Poll. `DEPLOY_EXAMPLES`
+CI calls [Demo / Deploy](../.github/workflows/demo-deploy.yaml) for eligible
+PRs once the artifacts are ready. Production on `main` waits for all checks.
+By default it deploys only Poll. `DEPLOY_EXAMPLES`
 selects the examples as a JSON array. Check [deployment prerequisites](how-to/deploy-to-cloudflare.md#chat-signing-key)
 before including Chat or Orders.
 

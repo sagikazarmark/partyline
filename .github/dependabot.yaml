@@ -15,6 +15,7 @@ updates:
     schedule:
       interval: daily
     groups:
+      cloudflare: {patterns: ["cf", "wrangler"]}
       npm:
         patterns:
           - "*"
