@@ -9,6 +9,10 @@ root := parent_directory(source_directory())
 # Install the locked Cloudflare CLI and Wrangler for all examples and the fixture.
 install:
     npm ci --ignore-scripts
+    # cf resolves Wrangler next to each Worker's package.json.
+    for worker in {chat,orders,poll}/worker; do \
+        if [[ ! -e "$worker/node_modules" ]]; then ln -s ../../node_modules "$worker/node_modules"; fi; \
+    done
 
 # Build every example in parallel
 [parallel]

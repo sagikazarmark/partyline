@@ -57,9 +57,7 @@ jobs:
           path: examples/${{ matrix.example }}/worker
 
       - name: Install Cloudflare CLI
-        run: |
-          just examples install
-          ln -s ../../node_modules examples/${{ matrix.example }}/worker/node_modules
+        run: just examples install
 
       - name: Reject stale production reruns
         if: inputs.target == 'production'
