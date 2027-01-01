@@ -19,7 +19,7 @@ native_only := "--exclude partyline-e2e --exclude orders-tail"
 ci: ci-lib demo::ci
 
 # Run workspace checks and the fixture tests.
-ci-lib: check audit deny links e2e-fixture
+ci-lib: check-workflows check audit deny links e2e-fixture
 
 # Run every Rust check: formatting, lints, tests, and docs
 check: fmt clippy test doc
@@ -64,7 +64,12 @@ links:
 
 # Build the Worker the end-to-end tests use for hooks only tests need
 fixture:
-    cd e2e/fixture && worker-build --release
+    #!/usr/bin/env bash
+    set -euo pipefail
+    out=$(devenv build --no-tui outputs.fixture | jq -er '."outputs.fixture"')
+    rm -rf e2e/fixture/build
+    cp -R "$out" e2e/fixture/build
+    chmod -R u+w e2e/fixture/build
 
 # Run every end-to-end test against the examples and the fixture under wrangler dev.
 e2e: e2e-examples e2e-fixture
@@ -82,7 +87,10 @@ e2e-fixture: examples::install fixture
         cargo test --locked -p partyline-e2e --test fixture -- --test-threads=1
 
 # Run the browser transport tests in a headless browser against the orders example under wrangler dev. Set CHROMEDRIVER to pick the driver.
-browser: examples::install (examples::build "orders")
+browser: (examples::build "orders") browser-staged
+
+# Test the orders Worker already staged by CI or the local build.
+browser-staged: examples::install
     #!/usr/bin/env bash
     set -euo pipefail
     source scripts/wrangler-dev.sh
@@ -91,3 +99,7 @@ browser: examples::install (examples::build "orders")
     CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUNNER="$(command -v wasm-bindgen-test-runner)" \
     PARTYLINE_TEST_URL=http://localhost:8790 \
         cargo test --locked -p partyline-client --target wasm32-unknown-unknown --features web-wake --test browser
+
+# Validate GitHub Actions workflows.
+check-workflows:
+    actionlint .github/workflows/*.yaml

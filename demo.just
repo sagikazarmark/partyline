@@ -1,5 +1,5 @@
 set default-list
 
-# Run the example checks and package all three Workers.
+# Run the example checks.
 ci:
-    just e2e-examples browser examples::package-all
+    just e2e-examples browser
