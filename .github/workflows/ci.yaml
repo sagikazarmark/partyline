@@ -39,7 +39,8 @@ jobs:
           cachix-auth-token: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CACHIX_CI_CACHE && secrets.CACHIX_AUTH_TOKEN || '' }}
           cachix-skip-push: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' || !vars.CACHIX_CI_CACHE || !secrets.CACHIX_AUTH_TOKEN }}
 
-      - run: just fmt
+      - name: Check formatting
+        run: just fmt
 
       - name: Lint workflows
         run: just check-workflows
@@ -57,7 +58,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cmd-format: devenv shell -- {0}
 
-      - run: just clippy
+      - name: Run Clippy
+        run: just clippy
 
   tests:
     name: Tests
@@ -66,17 +68,20 @@ jobs:
       - *checkout
       - *setup-devenv
       - *rust-cache
-      - run: just test
+      - name: Run tests
+        run: just test
 
   doc:
-    name: Doc
+    name: Docs
     runs-on: ubuntu-latest
     steps:
       - *checkout
       - *setup-devenv
       - *rust-cache
-      - run: just doc
-      - run: just links
+      - name: Build documentation
+        run: just doc
+      - name: Check links
+        run: just links
 
   audit:
     name: Audit
@@ -84,7 +89,8 @@ jobs:
     steps:
       - *checkout
       - *setup-devenv
-      - run: just audit
+      - name: Audit dependencies
+        run: just audit
 
   deny:
     name: Deny
@@ -92,17 +98,19 @@ jobs:
     steps:
       - *checkout
       - *setup-devenv
-      - run: just deny
+      - name: Check dependencies
+        run: just deny
 
   e2e-fixture:
-    name: End-to-end tests (fixture)
+    name: E2E (fixture)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
       - *checkout
       - *setup-devenv
       - *rust-cache
-      - run: just e2e-fixture
+      - name: Run fixture end-to-end tests
+        run: just e2e-fixture
 
   build:
     name: Build (${{ matrix.example }})

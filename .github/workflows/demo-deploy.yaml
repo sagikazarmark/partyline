@@ -56,7 +56,7 @@ jobs:
           name: example-${{ matrix.example }}
           path: examples/${{ matrix.example }}/worker
 
-      - name: Install Cloudflare CLI
+      - name: Install locked deployment tools
         run: just examples install
 
       - name: Reject stale production reruns
