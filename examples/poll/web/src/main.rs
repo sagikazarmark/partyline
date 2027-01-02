@@ -12,8 +12,12 @@ use partyline_dioxus::{
 };
 use poll_shared::{ActivityEvent, PollActivity, PollSnapshot, PollTally, Tally, Vote};
 
-/// Compiled by `dx` from `tailwind.css`.
-const TAILWIND: Asset = asset!("/assets/tailwind.css");
+/// Compiled by `dx` from `style.css`.
+#[used]
+static STYLE: Asset = asset!(
+    "/assets/style.css",
+    AssetOptions::css().with_static_head(true)
+);
 
 fn main() {
     dioxus::launch(App);
@@ -44,7 +48,6 @@ async fn fetch_poll(id: &str) -> Result<PollSnapshot, gloo_net::Error> {
 fn App() -> Element {
     let (origin, path) = use_hook(location);
     rsx! {
-        document::Stylesheet { href: TAILWIND }
         PartylineProvider {
             if path.starts_with("/present") {
                 Presenter { id: POLL_ID, join_url: format!("{origin}/") }

@@ -1,7 +1,8 @@
-/* The example's styles. `dx` compiles this to assets/tailwind.css on every build. */
+/* The example's styles. `dx` compiles this to assets/style.css on every build. */
 @import "tailwindcss";
 
 @source "./src";
+@source "./index.html";
 
 @layer base {
   html {
@@ -12,3 +13,5 @@
     @apply bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
   }
 }
+
+#main:not(:empty) + #splash { display: none; }

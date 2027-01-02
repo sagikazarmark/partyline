@@ -15,8 +15,12 @@ use partyline_dioxus::{
     use_channel,
 };
 
-/// Compiled by `dx` from `tailwind.css`.
-const TAILWIND: Asset = asset!("/assets/tailwind.css");
+/// Compiled by `dx` from `style.css`.
+#[used]
+static STYLE: Asset = asset!(
+    "/assets/style.css",
+    AssetOptions::css().with_static_head(true)
+);
 
 /// A card: the surface every panel sits on.
 const CARD: &str = "rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-800";
@@ -112,7 +116,6 @@ fn App() -> Element {
     let token = use_hook(move || token_provider(session));
 
     rsx! {
-        document::Stylesheet { href: TAILWIND }
         PartylineProvider { token,
             main { class: "mx-auto max-w-lg space-y-5 p-4 pt-10",
                 p { class: "text-sm font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400",

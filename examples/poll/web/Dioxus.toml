@@ -1,2 +1,6 @@
 [web.app]
 title = "partyline live poll"
+
+[application]
+tailwind_input = "style.css"
+tailwind_output = "assets/style.css"
