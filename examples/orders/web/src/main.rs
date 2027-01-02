@@ -9,8 +9,12 @@ use partyline_dioxus::{
     ChannelMessage, ChannelOptions, Cursor, PartylineProvider, Status, StopReason, use_channel,
 };
 
-/// Compiled by `dx` from `tailwind.css`.
-const TAILWIND: Asset = asset!("/assets/tailwind.css");
+/// Compiled by `dx` from `style.css`.
+#[used]
+static STYLE: Asset = asset!(
+    "/assets/style.css",
+    AssetOptions::css().with_static_head(true)
+);
 
 /// The order the page follows.
 const ORDER_ID: &str = "demo";
@@ -42,7 +46,6 @@ async fn send_event(id: &str, event: &OrderEvent) -> Result<(), gloo_net::Error>
 fn App() -> Element {
     let snapshot = use_resource(|| fetch_order(ORDER_ID));
     rsx! {
-        document::Stylesheet { href: TAILWIND }
         PartylineProvider {
             main { class: "mx-auto max-w-lg space-y-5 p-4 pt-10",
                 p { class: "text-sm font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400",
