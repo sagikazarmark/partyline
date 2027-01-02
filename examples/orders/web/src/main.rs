@@ -42,6 +42,7 @@ async fn send_event(id: &str, event: &OrderEvent) -> Result<(), gloo_net::Error>
 fn App() -> Element {
     let snapshot = use_resource(|| fetch_order(ORDER_ID));
     rsx! {
+        document::Title { "partyline orders" }
         document::Stylesheet { href: TAILWIND }
         PartylineProvider {
             main { class: "mx-auto max-w-lg space-y-5 p-4 pt-10",
