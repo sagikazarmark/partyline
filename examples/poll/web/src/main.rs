@@ -44,7 +44,6 @@ async fn fetch_poll(id: &str) -> Result<PollSnapshot, gloo_net::Error> {
 fn App() -> Element {
     let (origin, path) = use_hook(location);
     rsx! {
-        document::Title { "partyline live poll" }
         document::Stylesheet { href: TAILWIND }
         PartylineProvider {
             if path.starts_with("/present") {

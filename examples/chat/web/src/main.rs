@@ -112,7 +112,6 @@ fn App() -> Element {
     let token = use_hook(move || token_provider(session));
 
     rsx! {
-        document::Title { "partyline chat" }
         document::Stylesheet { href: TAILWIND }
         PartylineProvider { token,
             main { class: "mx-auto max-w-lg space-y-5 p-4 pt-10",
