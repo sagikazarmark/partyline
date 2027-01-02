@@ -39,7 +39,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
           cmd-format: devenv shell -- {0}
 
-      - name: Build the example for a standalone run
+      - name: Build the Worker and client
         if: github.event_name == 'workflow_dispatch'
         run: just examples build ${{ matrix.example }}
 
